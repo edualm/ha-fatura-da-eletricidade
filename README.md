@@ -3,8 +3,8 @@
 A Home Assistant custom integration that works out Portuguese electricity bills,
 including changes of price or supplier partway through a month.
 
-**Status:** early development. Only the bill calculator exists so far; it can't be
-installed in Home Assistant yet.
+**Status:** early development. The calculations work, but it can't be installed in
+Home Assistant yet.
 
 ## Bill calculator
 
@@ -28,6 +28,22 @@ Sources: [Lei 38/2024][lei], [Portaria 247-A/2020][portaria] and [ERSE's guide][
 
 Suppliers differ in how many months of CAV and DGEG they charge on partial bills, so
 those are inputs. The social tariff, Azores and Madeira aren't supported.
+
+## Contracts, readings and invoices
+
+[`account.py`](custom_components/fatura_da_eletricidade/account.py) works out every
+bill from:
+
+- **Contracts:** supplier, start date, expected closing day, fee rules and dated prices,
+  with an optional last day for discounts. A new contract ends the previous one.
+- **Readings:** the meter's counters at the end of each day. The same tri-hourly
+  counters work for every type of tariff.
+- **Invoices:** optional real dates, counters, fees and total, which replace the
+  estimates for those days.
+
+No result is stored, so correcting any of these also corrects past bills. When there's
+no reading for the day a price changes, usage is spread evenly between the nearest
+readings and the bill is marked as estimated. Replacing the meter isn't supported yet.
 
 ## Development
 

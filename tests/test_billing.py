@@ -135,6 +135,17 @@ def test_price_change_only_affects_later_usage() -> None:
     assert (iec, cav) == ([D(300)], [D(1)])
 
 
+def test_discount_is_taken_from_the_rounded_value() -> None:
+    """Invoices round 1.005 to 1.01, take 0.10 off and charge 0.91, not 0.90."""
+    terms = replace(
+        SIMPLE,
+        energy_per_kwh={Period.SIMPLES: D("0.1005")},
+        energy_discount=D("0.1"),
+    )
+    bill = calculate_bill([segment(10, terms=terms)])
+    assert bill.lines[0].net == D("0.91")
+
+
 def test_no_usage_still_pays_power_and_fees() -> None:
     """An empty house still gets a bill."""
     bill = calculate_bill([segment(0)])
