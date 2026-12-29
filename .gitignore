@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+.DS_Store
+
+# Invoices hold personal data (NIF, address, CPE, IBAN): never commit them.
+*.pdf
