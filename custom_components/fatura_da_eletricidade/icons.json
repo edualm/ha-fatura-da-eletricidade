@@ -1,0 +1,15 @@
+{
+  "entity": {
+    "sensor": {
+      "current_bill": { "default": "mdi:receipt-text-clock" },
+      "projected_bill": { "default": "mdi:receipt-text-arrow-right" },
+      "this_month": { "default": "mdi:calendar-month" },
+      "last_bill": { "default": "mdi:receipt-text-check" },
+      "energy_price_simples": { "default": "mdi:currency-eur" },
+      "energy_price_vazio": { "default": "mdi:currency-eur" },
+      "energy_price_fora_de_vazio": { "default": "mdi:currency-eur" },
+      "energy_price_ponta": { "default": "mdi:currency-eur" },
+      "energy_price_cheias": { "default": "mdi:currency-eur" }
+    }
+  }
+}

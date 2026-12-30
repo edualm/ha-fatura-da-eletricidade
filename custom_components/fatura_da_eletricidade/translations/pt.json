@@ -1,0 +1,512 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Contador",
+        "description": "Escolha os sensores com as contagens do contador. Têm de ser os totais acumulados, e não o consumo diário ou mensal.",
+        "data": {
+          "meter": "Tipo de contador",
+          "counter_simples": "Contador total",
+          "counter_vazio": "Contador de Vazio",
+          "counter_fora_de_vazio": "Contador de Fora de Vazio",
+          "counter_ponta": "Contador de Ponta",
+          "counter_cheias": "Contador de Cheias",
+          "large_family": "Família numerosa"
+        },
+        "data_description": {
+          "meter": "O que o contador mede, mesmo que a tarifa tenha um preço único.",
+          "large_family": "Aumenta o consumo com IVA a 6% de 200 para 300 kWh por cada 30 dias. Tem de ser pedido ao comercializador."
+        }
+      },
+      "reconfigure": {
+        "title": "Contador",
+        "description": "Mude os sensores se tiverem sido substituídos, por exemplo por outra integração. As leituras já guardadas mantêm-se.",
+        "data": {
+          "counter_simples": "Contador total",
+          "counter_vazio": "Contador de Vazio",
+          "counter_fora_de_vazio": "Contador de Fora de Vazio",
+          "counter_ponta": "Contador de Ponta",
+          "counter_cheias": "Contador de Cheias",
+          "large_family": "Família numerosa"
+        },
+        "data_description": {
+          "large_family": "Aumenta o consumo com IVA a 6% de 200 para 300 kWh por cada 30 dias. Tem de ser pedido ao comercializador."
+        }
+      },
+      "contract": {
+        "title": "Contrato",
+        "description": "O contrato que tem agora. Pode acrescentar outros, mais antigos ou mais recentes, depois.",
+        "data": {
+          "supplier": "Comercializador",
+          "start": "Data de início",
+          "contracted_kva": "Potência contratada",
+          "tariff": "Tarifa",
+          "closing_day": "Dia habitual de fecho"
+        },
+        "data_description": {
+          "supplier": "Escolha um ou escreva o nome.",
+          "closing_day": "Dia do mês em que os períodos de faturação costumam acabar. Por exemplo, 29 se as faturas vão do dia 30 ao dia 29. Use 31 para meses de calendário."
+        }
+      },
+      "prices": {
+        "title": "Preços",
+        "description": "Introduza os preços sem IVA e sem descontos, como aparecem no detalhe da fatura.",
+        "data": {
+          "price_simples": "Preço da energia",
+          "price_vazio": "Preço da energia em Vazio",
+          "price_fora_de_vazio": "Preço da energia em Fora de Vazio",
+          "price_ponta": "Preço da energia em Ponta",
+          "price_cheias": "Preço da energia em Cheias",
+          "power_per_day": "Preço da potência contratada",
+          "network_power_per_day": "Parte do acesso às redes no preço da potência",
+          "energy_discount": "Desconto na energia",
+          "power_discount": "Desconto na potência contratada",
+          "discount_until": "Último dia dos descontos"
+        },
+        "data_description": {
+          "network_power_per_day": "Até 3,45 kVA esta parte paga IVA a 6%, por isso tem de ser calculada à parte. Na fatura aparece como \"termo fixo de acesso às redes\".",
+          "discount_until": "Deixe vazio se os descontos não acabarem."
+        }
+      },
+      "fees": {
+        "title": "Taxas e arredondamentos",
+        "description": "Como {supplier} fatura as taxas mensais. Se não tiver a certeza, mantenha o que está sugerido e compare com a próxima fatura.",
+        "data": {
+          "cav_rule": "Contribuição audiovisual (CAV)",
+          "dgeg_rule": "Taxa DGEG",
+          "cav_on_own_invoice": "A CAV vem numa fatura própria",
+          "whole_kwh_limit": "O consumo com IVA a 6% é arredondado a kWh inteiros"
+        },
+        "data_description": {
+          "cav_on_own_invoice": "O total pode mudar um cêntimo, porque o IVA é arredondado à parte."
+        }
+      },
+      "starting_point": {
+        "title": "Ponto de partida",
+        "description": "Só é possível calcular uma fatura quando se sabem as contagens desde o dia em que começa.",
+        "menu_options": {
+          "last_invoice": "Da minha última fatura",
+          "history": "Do histórico do Home Assistant",
+          "from_now": "Começar agora"
+        },
+        "menu_option_descriptions": {
+          "last_invoice": "O mais exato: usa as datas e as contagens da fatura.",
+          "history": "Usa as leituras já guardadas para estes sensores.",
+          "from_now": "Ignora as leituras anteriores. A primeira fatura é a próxima."
+        }
+      },
+      "last_invoice": {
+        "title": "Da minha última fatura",
+        "description": "Copie da fatura o período de faturação e as contagens.",
+        "data": {
+          "start": "Primeiro dia faturado",
+          "end": "Último dia faturado",
+          "counter_simples": "Contador total",
+          "counter_vazio": "Contador de Vazio",
+          "counter_fora_de_vazio": "Contador de Fora de Vazio",
+          "counter_ponta": "Contador de Ponta",
+          "counter_cheias": "Contador de Cheias",
+          "total": "Total a pagar"
+        },
+        "data_description": {
+          "total": "Com IVA. Só serve para comparar com o valor calculado."
+        }
+      },
+      "history": {
+        "title": "Leituras encontradas",
+        "description": "Há leituras desde {first}.\n\nNo fim do dia {day} as contagens eram:\n\n{counters}\n\nSe tiver uma fatura que fechou nesse dia, confirme que são parecidas."
+      }
+    },
+    "error": {
+      "contracts_same_day": "Já há outro contrato a começar neste dia.",
+      "invoice_outside_contract": "Uma fatura tem de pertencer a um só contrato. Verifique as datas da fatura e dos contratos.",
+      "prices_same_day": "Já há outros preços a começar neste dia.",
+      "closing_day": "O dia de fecho tem de estar entre 1 e 31.",
+      "supplier_missing": "Introduza o comercializador.",
+      "invoice_dates": "O último dia não pode ser anterior ao primeiro.",
+      "invoice_in_future": "O último dia não pode ser no futuro.",
+      "counters_incomplete": "Preencha todas as contagens ou nenhuma.",
+      "invoices_overlap": "Estas datas sobrepõem-se às de outra fatura.",
+      "invoice_counters": "Estas contagens estão longe do que o contador mostrava nesses dias. Verifique se não estão trocadas ou se não falta um algarismo.",
+      "counters_went_down": "As contagens do contador diminuíram. Têm de ser totais acumulados.",
+      "readings_differ": "As contagens não correspondem às que já estão guardadas.",
+      "sensor_repeated": "Este sensor já foi escolhido para outra contagem.",
+      "sensor_not_energy": "Este sensor não tem agora um valor de energia em Wh, kWh ou MWh."
+    },
+    "abort": {
+      "already_configured": "Estes sensores já estão configurados."
+    }
+  },
+  "config_subentries": {
+    "contract": {
+      "entry_type": "Contrato",
+      "initiate_flow": {
+        "user": "Mudar de comercializador",
+        "reconfigure": "Editar contrato"
+      },
+      "step": {
+        "contract": {
+          "title": "Contrato",
+          "description": "O contrato anterior termina na véspera do início deste.",
+          "data": {
+            "supplier": "Comercializador",
+            "start": "Data de início",
+            "contracted_kva": "Potência contratada",
+            "tariff": "Tarifa",
+            "closing_day": "Dia habitual de fecho"
+          },
+          "data_description": {
+            "supplier": "Escolha um ou escreva o nome.",
+            "closing_day": "Dia do mês em que os períodos de faturação costumam acabar. Por exemplo, 29 se as faturas vão do dia 30 ao dia 29. Use 31 para meses de calendário."
+          }
+        },
+        "prices": {
+          "title": "Preços",
+          "description": "Introduza os preços sem IVA e sem descontos, como aparecem no detalhe da fatura.",
+          "data": {
+            "price_simples": "Preço da energia",
+            "price_vazio": "Preço da energia em Vazio",
+            "price_fora_de_vazio": "Preço da energia em Fora de Vazio",
+            "price_ponta": "Preço da energia em Ponta",
+            "price_cheias": "Preço da energia em Cheias",
+            "power_per_day": "Preço da potência contratada",
+            "network_power_per_day": "Parte do acesso às redes no preço da potência",
+            "energy_discount": "Desconto na energia",
+            "power_discount": "Desconto na potência contratada",
+            "discount_until": "Último dia dos descontos"
+          },
+          "data_description": {
+            "network_power_per_day": "Até 3,45 kVA esta parte paga IVA a 6%, por isso tem de ser calculada à parte. Na fatura aparece como \"termo fixo de acesso às redes\".",
+            "discount_until": "Deixe vazio se os descontos não acabarem."
+          }
+        },
+        "fees": {
+          "title": "Taxas e arredondamentos",
+          "description": "Como {supplier} fatura as taxas mensais. Se não tiver a certeza, mantenha o que está sugerido e compare com a próxima fatura.",
+          "data": {
+            "cav_rule": "Contribuição audiovisual (CAV)",
+            "dgeg_rule": "Taxa DGEG",
+            "cav_on_own_invoice": "A CAV vem numa fatura própria",
+            "whole_kwh_limit": "O consumo com IVA a 6% é arredondado a kWh inteiros"
+          },
+          "data_description": {
+            "cav_on_own_invoice": "O total pode mudar um cêntimo, porque o IVA é arredondado à parte."
+          }
+        }
+      },
+      "error": {
+        "contracts_same_day": "Já há outro contrato a começar neste dia.",
+        "invoice_outside_contract": "Uma fatura tem de pertencer a um só contrato. Verifique as datas da fatura e dos contratos.",
+        "prices_same_day": "Já há outros preços a começar neste dia.",
+        "closing_day": "O dia de fecho tem de estar entre 1 e 31.",
+        "supplier_missing": "Introduza o comercializador.",
+        "invoice_counters": "Estas contagens estão longe do que o contador mostrava nesses dias. Verifique se não estão trocadas ou se não falta um algarismo.",
+        "readings_differ": "As contagens não correspondem às que já estão guardadas.",
+        "counters_went_down": "As contagens do contador diminuíram. Têm de ser totais acumulados."
+      }
+    },
+    "prices": {
+      "entry_type": "Preços",
+      "initiate_flow": {
+        "user": "Adicionar preços",
+        "reconfigure": "Editar preços"
+      },
+      "step": {
+        "dates": {
+          "title": "Novos preços",
+          "description": "Para uma mudança de preços no mesmo comercializador, ou de potência ou tarifa. As faturas são divididas no dia em que começa.",
+          "data": {
+            "valid_from": "Data de início",
+            "contracted_kva": "Potência contratada",
+            "tariff": "Tarifa"
+          }
+        },
+        "prices": {
+          "title": "Preços",
+          "description": "Introduza os preços sem IVA e sem descontos, como aparecem no detalhe da fatura.",
+          "data": {
+            "price_simples": "Preço da energia",
+            "price_vazio": "Preço da energia em Vazio",
+            "price_fora_de_vazio": "Preço da energia em Fora de Vazio",
+            "price_ponta": "Preço da energia em Ponta",
+            "price_cheias": "Preço da energia em Cheias",
+            "power_per_day": "Preço da potência contratada",
+            "network_power_per_day": "Parte do acesso às redes no preço da potência",
+            "energy_discount": "Desconto na energia",
+            "power_discount": "Desconto na potência contratada",
+            "discount_until": "Último dia dos descontos"
+          },
+          "data_description": {
+            "network_power_per_day": "Até 3,45 kVA esta parte paga IVA a 6%, por isso tem de ser calculada à parte. Na fatura aparece como \"termo fixo de acesso às redes\".",
+            "discount_until": "Deixe vazio se os descontos não acabarem."
+          }
+        }
+      },
+      "error": {
+        "prices_before_contract": "Não há nenhum contrato neste dia.",
+        "prices_on_contract_start": "O contrato começa neste dia. Edite antes os preços do contrato.",
+        "prices_same_day": "Já há outros preços a começar neste dia.",
+        "readings_differ": "As contagens não correspondem às que já estão guardadas.",
+        "counters_went_down": "As contagens do contador diminuíram. Têm de ser totais acumulados."
+      }
+    },
+    "invoice": {
+      "entry_type": "Fatura",
+      "initiate_flow": {
+        "user": "Adicionar fatura",
+        "reconfigure": "Editar fatura"
+      },
+      "step": {
+        "invoice": {
+          "title": "Fatura",
+          "description": "Opcional. Corrige as datas e as contagens de uma fatura, e compara o total. Deixe vazio o que não quiser corrigir.",
+          "data": {
+            "start": "Primeiro dia faturado",
+            "end": "Último dia faturado",
+            "counter_simples": "Contador total",
+            "counter_vazio": "Contador de Vazio",
+            "counter_fora_de_vazio": "Contador de Fora de Vazio",
+            "counter_ponta": "Contador de Ponta",
+            "counter_cheias": "Contador de Cheias",
+            "total": "Total a pagar"
+          },
+          "data_description": {
+            "total": "Com IVA. Só serve para comparar com o valor calculado."
+          },
+          "sections": {
+            "fees": {
+              "name": "Taxas faturadas",
+              "description": "Só se não forem as que resultam do contrato.",
+              "data": {
+                "cav_months": "Meses de contribuição audiovisual",
+                "dgeg_months": "Meses de taxa DGEG"
+              }
+            }
+          }
+        }
+      },
+      "error": {
+        "invoice_dates": "O último dia não pode ser anterior ao primeiro.",
+        "invoice_in_future": "O último dia não pode ser no futuro.",
+        "counters_incomplete": "Preencha todas as contagens ou nenhuma.",
+        "invoices_overlap": "Estas datas sobrepõem-se às de outra fatura.",
+        "invoice_outside_contract": "Uma fatura tem de pertencer a um só contrato. Verifique as datas da fatura e dos contratos.",
+        "invoice_counters": "Estas contagens estão longe do que o contador mostrava nesses dias. Verifique se não estão trocadas ou se não falta um algarismo.",
+        "counters_went_down": "As contagens do contador diminuíram. Têm de ser totais acumulados.",
+        "readings_differ": "As contagens não correspondem às que já estão guardadas."
+      }
+    }
+  },
+  "selector": {
+    "meter": {
+      "options": {
+        "simples": "Uma contagem",
+        "bi_horario": "Duas contagens: Vazio e Fora de Vazio",
+        "tri_horario": "Três contagens: Vazio, Ponta e Cheias"
+      }
+    },
+    "schedule": {
+      "options": {
+        "simples": "Simples",
+        "bi_horario": "Bi-horária",
+        "tri_horario": "Tri-horária"
+      }
+    },
+    "fee_rule": {
+      "options": {
+        "per_bill": "Um mês em cada fatura",
+        "skip_partial_first_bill": "Um mês por fatura, exceto numa primeira fatura incompleta",
+        "by_day": "Em proporção aos dias"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "current_bill": {
+        "name": "Fatura atual",
+        "state_attributes": {
+          "start": {
+            "name": "Início"
+          },
+          "end": {
+            "name": "Fim"
+          },
+          "supplier": {
+            "name": "Comercializador"
+          },
+          "usage": {
+            "name": "Consumo (kWh)"
+          },
+          "energy": {
+            "name": "Energia sem IVA"
+          },
+          "power": {
+            "name": "Potência contratada sem IVA"
+          },
+          "taxes_and_fees": {
+            "name": "Taxas e impostos sem IVA"
+          },
+          "vat": {
+            "name": "IVA"
+          },
+          "estimated": {
+            "name": "Parte do consumo foi estimada"
+          }
+        }
+      },
+      "projected_bill": {
+        "name": "Previsão da fatura",
+        "state_attributes": {
+          "start": {
+            "name": "Início"
+          },
+          "end": {
+            "name": "Fim"
+          },
+          "supplier": {
+            "name": "Comercializador"
+          },
+          "usage": {
+            "name": "Consumo (kWh)"
+          },
+          "energy": {
+            "name": "Energia sem IVA"
+          },
+          "power": {
+            "name": "Potência contratada sem IVA"
+          },
+          "taxes_and_fees": {
+            "name": "Taxas e impostos sem IVA"
+          },
+          "vat": {
+            "name": "IVA"
+          },
+          "estimated": {
+            "name": "Parte do consumo foi estimada"
+          }
+        }
+      },
+      "this_month": {
+        "name": "Este mês",
+        "state_attributes": {
+          "start": {
+            "name": "Início"
+          },
+          "usage": {
+            "name": "Consumo (kWh)"
+          },
+          "energy": {
+            "name": "Energia sem IVA"
+          },
+          "power": {
+            "name": "Potência contratada sem IVA"
+          },
+          "taxes_and_fees": {
+            "name": "Taxas e impostos sem IVA"
+          },
+          "vat": {
+            "name": "IVA"
+          },
+          "estimated": {
+            "name": "Parte do consumo foi estimada"
+          }
+        }
+      },
+      "last_bill": {
+        "name": "Última fatura",
+        "state_attributes": {
+          "start": {
+            "name": "Início"
+          },
+          "end": {
+            "name": "Fim"
+          },
+          "supplier": {
+            "name": "Comercializador"
+          },
+          "usage": {
+            "name": "Consumo (kWh)"
+          },
+          "energy": {
+            "name": "Energia sem IVA"
+          },
+          "power": {
+            "name": "Potência contratada sem IVA"
+          },
+          "taxes_and_fees": {
+            "name": "Taxas e impostos sem IVA"
+          },
+          "vat": {
+            "name": "IVA"
+          },
+          "estimated": {
+            "name": "Parte do consumo foi estimada"
+          },
+          "invoice_total": {
+            "name": "Total da fatura"
+          },
+          "difference": {
+            "name": "Diferença para a fatura"
+          }
+        }
+      },
+      "energy_price_simples": {
+        "name": "Preço da energia"
+      },
+      "energy_price_vazio": {
+        "name": "Preço da energia Vazio"
+      },
+      "energy_price_fora_de_vazio": {
+        "name": "Preço da energia Fora de Vazio"
+      },
+      "energy_price_ponta": {
+        "name": "Preço da energia Ponta"
+      },
+      "energy_price_cheias": {
+        "name": "Preço da energia Cheias"
+      }
+    }
+  },
+  "issues": {
+    "no_contract": {
+      "title": "{name}: não há nenhum contrato",
+      "description": "As faturas precisam de um contrato. Use **Mudar de comercializador** na página da integração para adicionar um."
+    },
+    "meter_went_back": {
+      "title": "{name}: o contador andou para trás",
+      "description": "O contador mostra agora menos do que a última leitura guardada, ou muito mais do que é possível gastar num dia, por isso a leitura de hoje foi ignorada. Se isto não se resolver amanhã, verifique os sensores escolhidos para o contador."
+    },
+    "counters_went_down": {
+      "title": "{name}: as contagens diminuíram",
+      "description": "A leitura de {day} é inferior à anterior, por isso as faturas ficariam erradas. Ficam indisponíveis até isto ser corrigido."
+    },
+    "invoice_counters": {
+      "title": "{name}: verifique as contagens de uma fatura",
+      "description": "As contagens da fatura que acaba em {day} estão longe do que o contador mostrava. Edite essa fatura na página da integração."
+    },
+    "invoice_outside_contract": {
+      "title": "{name}: uma fatura não tem contrato",
+      "description": "A fatura que começa em {day} não pertence a um só contrato. Verifique as datas da fatura e dos contratos na página da integração."
+    },
+    "invoices_overlap": {
+      "title": "{name}: duas faturas sobrepõem-se",
+      "description": "A fatura que acaba em {day} sobrepõe-se à seguinte. Edite uma delas na página da integração."
+    },
+    "contracts_same_day": {
+      "title": "{name}: dois contratos começam no mesmo dia",
+      "description": "Dois contratos começam em {day}. Edite ou apague um deles na página da integração."
+    },
+    "prices_same_day": {
+      "title": "{name}: preços repetidos",
+      "description": "Há dois conjuntos de preços a começar no mesmo dia. Edite ou apague um deles na página da integração."
+    },
+    "readings_differ": {
+      "title": "{name}: as contagens mudaram",
+      "description": "Uma fatura não tem as mesmas contagens que o contador. Edite-a na página da integração."
+    },
+    "tariff_needs_counters": {
+      "title": "{name}: a tarifa precisa de outras contagens",
+      "description": "O contador não tem as contagens necessárias para uma das tarifas. Verifique os contratos e os preços na página da integração."
+    }
+  }
+}

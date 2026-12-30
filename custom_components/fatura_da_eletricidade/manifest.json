@@ -1,0 +1,12 @@
+{
+  "domain": "fatura_da_eletricidade",
+  "name": "Fatura da Eletricidade",
+  "codeowners": ["@edualm"],
+  "config_flow": true,
+  "dependencies": ["recorder"],
+  "documentation": "https://github.com/edualm/fatura_da_eletricidade",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/edualm/fatura_da_eletricidade/issues",
+  "version": "0.1.0"
+}

@@ -3,8 +3,47 @@
 A Home Assistant custom integration that works out Portuguese electricity bills,
 including changes of price or supplier partway through a month.
 
-**Status:** early development. The calculations work, but it can't be installed in
-Home Assistant yet.
+**Status:** early development. It can be installed by hand, but isn't published yet.
+Indexed tariffs aren't supported yet.
+
+## Installing
+
+It needs Home Assistant 2026.11 or later. Copy `custom_components/fatura_da_eletricidade`
+into the `custom_components` folder next to your `configuration.yaml`, restart Home
+Assistant, and go to **Settings → Devices & services → Add integration → Fatura da
+Eletricidade**. The screens are in Portuguese and English.
+
+You need sensors with the meter's running totals: one, two (Vazio and Fora de Vazio)
+or three (Vazio, Ponta and Cheias). The last invoice helps, as it has everything the
+setup asks for.
+
+Later changes have their own buttons on the integration's page:
+
+- **Switch supplier:** the previous contract ends the day before the new one starts.
+  It also adds older contracts, to see past bills.
+- **Add prices:** new prices, contracted power or tariff with the same supplier.
+- **Add invoice:** optional. Corrects a bill's dates, counters or fees, and compares
+  the total.
+
+## Sensors
+
+| Sensor | Shows |
+| --- | --- |
+| Current bill | The bill so far, for the supplier's billing period |
+| Projected bill | The same bill once it closes, at the average usage of the last 30 days |
+| This month | The calendar month so far, with one month of fees |
+| Last bill | The latest closed bill, and how far it is from the invoice |
+| Energy price | What one more kWh costs now on each counter, with discounts and taxes |
+
+Amounts include VAT. Their attributes have the dates, usage and parts of the bill.
+
+In the Energy dashboard, choose **Use an entity with current price** for each counter
+and pick its energy price. The price goes up when the bill passes the usage with 6%
+VAT. It doesn't include contracted power, DGEG or CAV.
+
+A sensor is unknown when there isn't enough data, such as before the first full bill.
+If contracts, invoices and readings contradict each other, the sensors become
+unavailable and **Settings → Repairs** explains why.
 
 ## Bill calculator
 
@@ -44,6 +83,16 @@ bill from:
 No result is stored, so correcting any of these also corrects past bills. When there's
 no reading for the day a price changes, usage is spread evenly between the nearest
 readings and the bill is marked as estimated. Replacing the meter isn't supported yet.
+
+If an invoice's counters are ahead of the meter or behind it, as happens when suppliers
+bill estimates, the next bill makes up for the difference.
+
+## Where readings come from
+
+[`readings.py`](custom_components/fatura_da_eletricidade/readings.py) saves the
+counters every midnight. Days before the setup, and midnights when the meter was
+unavailable, come from Home Assistant's long-term statistics. Values that can't be
+right, such as a momentary zero, are ignored.
 
 ## Development
 

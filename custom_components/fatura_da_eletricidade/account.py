@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from calendar import monthrange
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
+from copy import copy
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -28,6 +29,7 @@ from .billing import (
     Segment,
     Terms,
     calculate_bill,
+    reduced_vat_kwh,
     tax_rules_on,
 )
 
@@ -39,8 +41,39 @@ FULL_BILL_DAYS = 28
 # Invoices use whole kWh, so they can be slightly ahead of the meter's counters.
 READING_TOLERANCE = ONE
 KWH_STEP = Decimal("0.001")
+PRICE_STEP = Decimal("0.00001")
+# Suppliers bill estimates, which can be this far from what the meter showed.
+MAX_ESTIMATE_ERROR = Decimal(500)
+# Projections follow the average usage of this many days.
+PROJECTION_DAYS = 30
 
 type Counters = Mapping[Period, Decimal]
+
+
+class Problem(StrEnum):
+    """Why bills can't be worked out."""
+
+    CLOSING_DAY = "closing_day"
+    CONTRACT_WITHOUT_PRICES = "contract_without_prices"
+    PRICES_SAME_DAY = "prices_same_day"
+    CONTRACTS_SAME_DAY = "contracts_same_day"
+    INVOICE_DATES = "invoice_dates"
+    INVOICES_OVERLAP = "invoices_overlap"
+    INVOICE_OUTSIDE_CONTRACT = "invoice_outside_contract"
+    INVOICE_COUNTERS = "invoice_counters"
+    READINGS_DIFFER = "readings_differ"
+    COUNTERS_WENT_DOWN = "counters_went_down"
+    TARIFF_NEEDS_COUNTERS = "tariff_needs_counters"
+
+
+class AccountError(ValueError):
+    """The data contradicts itself, so any bill could be wrong."""
+
+    def __init__(self, problem: Problem, message: str, day: date | None = None) -> None:
+        """Keep what is wrong and, when it helps, the day it happened."""
+        super().__init__(message)
+        self.problem = problem
+        self.day = day
 
 
 class FeeRule(StrEnum):
@@ -78,12 +111,19 @@ class Contract:
     def __post_init__(self) -> None:
         """Reject contracts that leave days without a price."""
         if not 1 <= self.closing_day <= 31:
-            raise ValueError("The closing day must be between 1 and 31")
+            raise AccountError(
+                Problem.CLOSING_DAY, "The closing day must be between 1 and 31"
+            )
         days = sorted(dated.valid_from for dated in self.terms)
         if not days or days[0] > self.start:
-            raise ValueError("A contract needs prices from its first day")
+            raise AccountError(
+                Problem.CONTRACT_WITHOUT_PRICES,
+                "A contract needs prices from its first day",
+            )
         if len(set(days)) != len(days):
-            raise ValueError("Only one set of prices can start on each day")
+            raise AccountError(
+                Problem.PRICES_SAME_DAY, "Only one set of prices can start on each day"
+            )
 
     def terms_on(self, day: date) -> Terms:
         """Return the terms in force on a day of the contract."""
@@ -112,13 +152,17 @@ class Invoice:
     end: date
     # The meter's counters at the end of the last day.
     counters: Counters | None = None
-    fees: Fees | None = None
+    # Months of each fee, when they aren't the ones the contract's rules give.
+    cav_months: Decimal | None = None
+    dgeg_months: Decimal | None = None
     total: Decimal | None = None
 
     def __post_init__(self) -> None:
         """Reject impossible dates."""
         if self.end < self.start:
-            raise ValueError("An invoice can't end before it starts")
+            raise AccountError(
+                Problem.INVOICE_DATES, "An invoice can't end before it starts"
+            )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -149,6 +193,26 @@ class AccountBill:
         return self.bill.total - self.invoice.total
 
 
+@dataclass(frozen=True, kw_only=True)
+class MonthCost:
+    """What a calendar month has cost so far."""
+
+    start: date
+    through: date
+    bills: Sequence[Bill]
+    estimated: bool
+
+    @property
+    def total(self) -> Decimal:
+        """Return the cost including VAT."""
+        return sum((bill.total for bill in self.bills), ZERO)
+
+    @property
+    def kwh(self) -> Decimal:
+        """Return the usage."""
+        return sum((bill.kwh for bill in self.bills), ZERO)
+
+
 class Account:
     """Everything known about the electricity supplied to a home."""
 
@@ -168,32 +232,89 @@ class Account:
         self._contracts = sorted(contracts, key=lambda contract: contract.start)
         self._invoices = sorted(invoices, key=lambda invoice: invoice.start)
         self._large_family = large_family
-        self._readings = dict(readings) | {
+        self._measured = dict(readings)
+        self._billed = {
             invoice.end: invoice.counters
-            for invoice in invoices
+            for invoice in self._invoices
             if invoice.counters is not None
         }
-        self._reading_days = sorted(self._readings)
         self._validate()
+        self._readings = self._reconcile()
+        self._reading_days = sorted(self._readings)
 
     def _validate(self) -> None:
         """Reject data that would bill days twice or with the wrong contract."""
         for contract, following in pairwise(self._contracts):
             if contract.start == following.start:
-                raise ValueError("Only one contract can start on each day")
+                raise AccountError(
+                    Problem.CONTRACTS_SAME_DAY,
+                    "Only one contract can start on each day",
+                    contract.start,
+                )
         for invoice, following in pairwise(self._invoices):
             if following.start <= invoice.end:
-                raise ValueError("Invoices can't overlap")
+                raise AccountError(
+                    Problem.INVOICES_OVERLAP, "Invoices can't overlap", invoice.end
+                )
         for invoice in self._invoices:
             if not any(
                 contract.start <= invoice.start and (end is None or invoice.end <= end)
                 for contract, end in self._contract_periods()
             ):
-                raise ValueError("An invoice must belong to a single contract")
-        if len({frozenset(counters) for counters in self._readings.values()}) > 1:
-            raise ValueError("All readings must have the same counters")
-        for day, following in pairwise(self._reading_days):
-            self._used(self._readings[day], self._readings[following], following)
+                raise AccountError(
+                    Problem.INVOICE_OUTSIDE_CONTRACT,
+                    "An invoice must belong to a single contract",
+                    invoice.start,
+                )
+        readings = [*self._measured.values(), *self._billed.values()]
+        if len({frozenset(counters) for counters in readings}) > 1:
+            raise AccountError(
+                Problem.READINGS_DIFFER, "All readings must have the same counters"
+            )
+        for counters, tolerance in (
+            (self._measured, READING_TOLERANCE),
+            (self._billed, MAX_ESTIMATE_ERROR),
+        ):
+            for day, following in pairwise(sorted(counters)):
+                if _went_down(counters[day], counters[following], tolerance):
+                    raise AccountError(
+                        Problem.COUNTERS_WENT_DOWN,
+                        f"The meter's counters went down by {following}",
+                        following,
+                    )
+        for day, billed in self._billed.items():
+            before = max((d for d in self._measured if d <= day), default=None)
+            after = min((d for d in self._measured if d >= day), default=None)
+            if (
+                before is not None
+                and _went_down(self._measured[before], billed, MAX_ESTIMATE_ERROR)
+            ) or (
+                after is not None
+                and _went_down(billed, self._measured[after], MAX_ESTIMATE_ERROR)
+            ):
+                raise AccountError(
+                    Problem.INVOICE_COUNTERS,
+                    f"The invoice's counters on {day} are far from the meter's",
+                    day,
+                )
+
+    def _reconcile(self) -> dict[date, Counters]:
+        """Fit the meter's readings around the counters that were billed.
+
+        When a supplier bills more than was used, the next bill only charges what
+        goes beyond that, and the other way around.
+        """
+        readings = dict(self._measured)
+        for day, counters in self._measured.items():
+            fitted = dict(counters)
+            if before := max((d for d in self._billed if d < day), default=None):
+                billed = self._billed[before]
+                fitted = {p: max(kwh, billed[p]) for p, kwh in fitted.items()}
+            if after := min((d for d in self._billed if d > day), default=None):
+                billed = self._billed[after]
+                fitted = {p: min(kwh, billed[p]) for p, kwh in fitted.items()}
+            readings[day] = fitted
+        return readings | self._billed
 
     def bills(self) -> list[AccountBill]:
         """Return every bill the readings cover, oldest first.
@@ -201,14 +322,136 @@ class Account:
         Bills that started before the first reading are left out, because their
         usage isn't known, and so are those from before the first tax rules.
         """
+        return [self._bill(*period) for period in self._covered_periods()]
+
+    def bill_on(self, day: date) -> AccountBill | None:
+        """Return the bill that includes a day."""
+        for period in self._covered_periods():
+            if period[1] <= day <= period[2]:
+                return self._bill(*period)
+        return None
+
+    def last_bill(self, day: date) -> AccountBill | None:
+        """Return the latest bill that closed before a day."""
+        closed = [period for period in self._covered_periods() if period[2] < day]
+        return self._bill(*closed[-1]) if closed else None
+
+    def projected_bill(self, day: date) -> AccountBill | None:
+        """Return the bill that includes a day as it should be once it closes.
+
+        The remaining days get the average usage of the latest full ones, at the
+        prices already known for them. The day itself isn't over, so its reading
+        only counts if it is already above that average.
+        """
+        current = self.bill_on(day)
+        full_days = [d for d in self._reading_days if d < day]
+        if current is None or not full_days:
+            return None
+        last = full_days[-1]
+        first = next(
+            d for d in full_days if d >= last - timedelta(days=PROJECTION_DAYS)
+        )
+        if first == last:
+            return None
+        older, newer = self._readings[first], self._readings[last]
+        latest = self._readings[self._reading_days[-1]]
+        ahead, elapsed = (current.end - last).days, (last - first).days
+        closing = {
+            period: max(
+                kwh + ((kwh - older[period]) * ahead / elapsed).quantize(KWH_STEP),
+                latest[period],
+            )
+            for period, kwh in newer.items()
+        }
+        projection = copy(self)
+        projection._readings = self._readings | {current.end: closing}
+        projection._reading_days = sorted(projection._readings)
+        return projection.bill_on(day)
+
+    def month(self, day: date) -> MonthCost | None:
+        """Return the cost of a day's calendar month until that day.
+
+        It is what a bill for those days would be, with one month of fees. It
+        isn't known when readings started after the month did.
+        """
+        if not self._reading_days or not self._contracts:
+            return None
+        start = max(
+            day.replace(day=1), self._contracts[0].start, TAX_RULES[0].valid_from
+        )
+        through = min(day, self._reading_days[-1])
+        if start <= self._reading_days[0] or start > through:
+            return None
+        bills = []
+        estimated = False
+        for contract, contract_end in self._contract_periods():
+            first = max(start, contract.start)
+            last = min(through, contract_end or through)
+            if first > last:
+                continue
+            segments, guessed = self._segments(contract, first, last)
+            months = ZERO if bills else ONE
+            fees = Fees(
+                cav_months=(months,),
+                dgeg_months=months,
+                cav_on_own_invoice=contract.cav_on_own_invoice,
+            )
+            bills.append(self._calculate(contract, segments, fees))
+            estimated |= guessed
+        return MonthCost(start=start, through=through, bills=bills, estimated=estimated)
+
+    def energy_price(self, counter: Period, day: date) -> Decimal | None:
+        """Return what one more kWh on a counter costs, with taxes and discounts.
+
+        Usage pays reduced VAT until the current bill reaches its limit. Without
+        a current bill there is no way to tell, so the price isn't known.
+        """
+        contract = next(
+            (
+                contract
+                for contract, end in self._contract_periods()
+                if contract.start <= day and (end is None or day <= end)
+            ),
+            None,
+        )
+        if contract is None or day < TAX_RULES[0].valid_from:
+            return None
+        terms, rules = contract.terms_on(day), tax_rules_on(day)
+        price = terms.energy_per_kwh[_priced_period(counter, terms.energy_per_kwh)]
+        vat_rate = rules.vat_standard
+        if terms.contracted_kva <= rules.reduced_energy_max_kva:
+            current = self.bill_on(day)
+            if current is None:
+                return None
+            limit = reduced_vat_kwh(
+                (current.end - current.start).days + 1,
+                terms.contracted_kva,
+                rules,
+                large_family=self._large_family,
+                whole_kwh=contract.whole_kwh_limit,
+            )
+            if current.bill.kwh < limit:
+                vat_rate = rules.vat_reduced
+        energy = price * (1 - terms.energy_discount) * (1 + vat_rate)
+        return (energy + rules.iec_per_kwh * (1 + rules.vat_standard)).quantize(
+            PRICE_STEP
+        )
+
+    def _covered_periods(
+        self,
+    ) -> list[tuple[Contract, date, date, Invoice | None]]:
+        """Return the billing periods whose usage is known, oldest first.
+
+        Those that started before the first reading are left out, and so are
+        those from before the first tax rules.
+        """
         if not self._reading_days:
             return []
-        first, last = self._reading_days[0] + ONE_DAY, self._reading_days[-1]
-        first = max(first, TAX_RULES[0].valid_from)
+        first = max(self._reading_days[0] + ONE_DAY, TAX_RULES[0].valid_from)
         return [
-            self._bill(contract, start, min(end, last), end, invoice)
-            for contract, start, end, invoice in self._billing_periods(last)
-            if start >= first
+            period
+            for period in self._billing_periods(self._reading_days[-1])
+            if period[1] >= first
         ]
 
     def _contract_periods(self) -> Iterator[tuple[Contract, date | None]]:
@@ -229,7 +472,7 @@ class Account:
                 if invoice is not None and invoice.start == start:
                     end = invoice.end
                 else:
-                    end = _expected_end(start, contract.closing_day)
+                    end = expected_end(start, contract.closing_day)
                     if invoice is not None:
                         end = min(end, invoice.start - ONE_DAY)
                         invoice = None
@@ -239,14 +482,41 @@ class Account:
                 start = end + ONE_DAY
 
     def _bill(
-        self,
-        contract: Contract,
-        start: date,
-        through: date,
-        end: date,
-        invoice: Invoice | None,
+        self, contract: Contract, start: date, end: date, invoice: Invoice | None
     ) -> AccountBill:
-        """Calculate the bill for some of a contract's days."""
+        """Calculate the bill for a billing period, up to the last reading."""
+        through = min(end, self._reading_days[-1])
+        segments, estimated = self._segments(contract, start, through)
+        fees = _expected_fees(contract, start, end)
+        if invoice is not None and invoice.cav_months is not None:
+            fees = replace(fees, cav_months=(invoice.cav_months,))
+        if invoice is not None and invoice.dgeg_months is not None:
+            fees = replace(fees, dgeg_months=invoice.dgeg_months)
+        return AccountBill(
+            contract=contract,
+            start=start,
+            end=end,
+            through=through,
+            bill=self._calculate(contract, segments, fees),
+            estimated=estimated,
+            invoice=invoice,
+        )
+
+    def _calculate(
+        self, contract: Contract, segments: Sequence[Segment], fees: Fees
+    ) -> Bill:
+        """Calculate a bill with the contract's settings."""
+        return calculate_bill(
+            segments,
+            fees=fees,
+            large_family=self._large_family,
+            whole_kwh_limit=contract.whole_kwh_limit,
+        )
+
+    def _segments(
+        self, contract: Contract, start: date, through: date
+    ) -> tuple[list[Segment], bool]:
+        """Split days wherever terms change, and tell whether usage was guessed."""
         changes = contract.changes() | {rules.valid_from for rules in TAX_RULES}
         splits = sorted(
             day
@@ -263,10 +533,9 @@ class Account:
         segments = []
         for segment_start, segment_end in zip(starts, ends, strict=True):
             terms = contract.terms_on(segment_start)
-            used = self._used(
-                self._counters_on(segment_start - ONE_DAY),
-                self._counters_on(segment_end),
-                segment_end,
+            used = _used(
+                self.counters_on(segment_start - ONE_DAY),
+                self.counters_on(segment_end),
             )
             segments.append(
                 Segment(
@@ -276,26 +545,10 @@ class Account:
                     terms=terms,
                 )
             )
+        estimated = any(day not in self._readings for day in (start - ONE_DAY, *ends))
+        return segments, estimated
 
-        fees = invoice.fees if invoice is not None else None
-        return AccountBill(
-            contract=contract,
-            start=start,
-            end=end,
-            through=through,
-            bill=calculate_bill(
-                segments,
-                fees=fees or _expected_fees(contract, start, end),
-                large_family=self._large_family,
-                whole_kwh_limit=contract.whole_kwh_limit,
-            ),
-            estimated=any(
-                day not in self._readings for day in (start - ONE_DAY, *ends)
-            ),
-            invoice=invoice,
-        )
-
-    def _counters_on(self, day: date) -> Counters:
+    def counters_on(self, day: date) -> Counters:
         """Return the counters at the end of a day, spreading usage if needed."""
         if day in self._readings:
             return self._readings[day]
@@ -309,16 +562,18 @@ class Account:
             for period in older
         }
 
-    @staticmethod
-    def _used(older: Counters, newer: Counters, day: date) -> Counters:
-        """Return the usage between two readings."""
-        used = {period: newer[period] - older[period] for period in older}
-        if any(kwh < -READING_TOLERANCE for kwh in used.values()):
-            raise ValueError(f"The meter's counters went down by {day}")
-        return {period: max(kwh, ZERO) for period, kwh in used.items()}
+
+def _went_down(older: Counters, newer: Counters, tolerance: Decimal) -> bool:
+    """Return whether any counter dropped by more than some kWh."""
+    return any(newer[period] < older[period] - tolerance for period in older)
 
 
-def _expected_end(start: date, closing_day: int) -> date:
+def _used(older: Counters, newer: Counters) -> Counters:
+    """Return the usage between two readings."""
+    return {period: max(newer[period] - older[period], ZERO) for period in older}
+
+
+def expected_end(start: date, closing_day: int) -> date:
     """Return the day on which a bill is expected to close."""
     year, month = start.year, start.month
     while True:
@@ -360,14 +615,26 @@ def _months_by_day(start: date, end: date) -> Iterator[Decimal]:
         start = month_end + ONE_DAY
 
 
-def _usage_by_period(used: Counters, priced: Mapping[Period, Decimal]) -> Counters:
+def _priced_period(counter: Period, priced: Collection[Period]) -> Period:
+    """Return the period whose price a meter's counter pays."""
+    if counter in priced:
+        return counter
+    if set(priced) == {Period.SIMPLES}:
+        return Period.SIMPLES
+    if set(priced) == {Period.VAZIO, Period.FORA_DE_VAZIO} and counter in (
+        Period.PONTA,
+        Period.CHEIAS,
+    ):
+        return Period.FORA_DE_VAZIO
+    raise AccountError(
+        Problem.TARIFF_NEEDS_COUNTERS,
+        "The meter doesn't have the counters this tariff needs",
+    )
+
+
+def _usage_by_period(used: Counters, priced: Collection[Period]) -> Counters:
     """Add up the meter's counters into the periods that have a price."""
-    if used.keys() == priced.keys():
-        return used
-    total = sum(used.values(), ZERO)
-    if priced.keys() == {Period.SIMPLES}:
-        return {Period.SIMPLES: total}
-    if priced.keys() == {Period.VAZIO, Period.FORA_DE_VAZIO} and Period.VAZIO in used:
-        vazio = used[Period.VAZIO]
-        return {Period.VAZIO: vazio, Period.FORA_DE_VAZIO: total - vazio}
-    raise ValueError("The meter doesn't have the counters this tariff needs")
+    usage = dict.fromkeys(priced, ZERO)
+    for counter, kwh in used.items():
+        usage[_priced_period(counter, priced)] += kwh
+    return usage

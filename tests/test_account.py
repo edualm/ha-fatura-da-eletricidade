@@ -17,7 +17,6 @@ from custom_components.fatura_da_eletricidade.account import (
     Invoice,
 )
 from custom_components.fatura_da_eletricidade.billing import (
-    Fees,
     LineKind,
     Period,
     Terms,
@@ -100,7 +99,7 @@ def test_supplier_switch_matches_the_invoices() -> None:
     galp_invoice = Invoice(
         start=date(2025, 6, 30),
         end=date(2025, 7, 5),
-        fees=Fees(cav_months=(D("0.8"), D("0.16"))),
+        cav_months=D("0.96"),
         total=D("25.80"),
     )
     account = Account(

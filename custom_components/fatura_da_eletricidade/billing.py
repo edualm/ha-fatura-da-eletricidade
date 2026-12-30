@@ -161,6 +161,18 @@ class Bill:
         """Return the amount to pay."""
         return self.net + self.vat
 
+    @property
+    def kwh(self) -> Decimal:
+        """Return the usage billed."""
+        return sum(
+            (line.quantity for line in self.lines if line.kind is LineKind.ENERGY),
+            ZERO,
+        )
+
+    def net_of(self, *kinds: LineKind) -> Decimal:
+        """Return the amount before VAT of some kinds of line."""
+        return sum((line.net for line in self.lines if line.kind in kinds), ZERO)
+
 
 def tax_rules_on(day: date) -> TaxRules:
     """Return the tax rules in force on a day."""
@@ -168,6 +180,22 @@ def tax_rules_on(day: date) -> TaxRules:
         if rules.valid_from <= day:
             return rules
     raise ValueError(f"No tax rules for {day}")
+
+
+def reduced_vat_kwh(
+    days: int,
+    contracted_kva: Decimal,
+    rules: TaxRules,
+    *,
+    large_family: bool,
+    whole_kwh: bool,
+) -> Decimal:
+    """Return how much usage pays reduced VAT over some days."""
+    if contracted_kva > rules.reduced_energy_max_kva:
+        return ZERO
+    per_30_days = rules.reduced_kwh_large_family if large_family else rules.reduced_kwh
+    limit = _round(per_30_days * days / 30)
+    return _round(limit, ONE) if whole_kwh else limit
 
 
 def calculate_bill(
@@ -201,15 +229,13 @@ def _energy_lines(
     segment: Segment, rules: TaxRules, large_family: bool, whole_kwh_limit: bool
 ) -> list[Line]:
     """Split each period's usage between the reduced and standard VAT rates."""
-    limit = ZERO
-    if segment.terms.contracted_kva <= rules.reduced_energy_max_kva:
-        per_30_days = (
-            rules.reduced_kwh_large_family if large_family else rules.reduced_kwh
-        )
-        limit = _round(per_30_days * segment.days / 30)
-        if whole_kwh_limit:
-            limit = _round(limit, ONE)
-
+    limit = reduced_vat_kwh(
+        segment.days,
+        segment.terms.contracted_kva,
+        rules,
+        large_family=large_family,
+        whole_kwh=whole_kwh_limit,
+    )
     total = sum(segment.kwh.values(), ZERO)
     lines = []
     for period, kwh in segment.kwh.items():

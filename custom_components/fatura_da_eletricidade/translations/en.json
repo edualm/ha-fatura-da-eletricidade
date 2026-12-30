@@ -1,0 +1,512 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Meter",
+        "description": "Choose the sensors with your meter's counters. They must be the running totals, not daily or monthly usage.",
+        "data": {
+          "meter": "Meter type",
+          "counter_simples": "Total counter",
+          "counter_vazio": "Off-peak counter (Vazio)",
+          "counter_fora_de_vazio": "Outside off-peak counter (Fora de Vazio)",
+          "counter_ponta": "Peak counter (Ponta)",
+          "counter_cheias": "Mid-peak counter (Cheias)",
+          "large_family": "Large family"
+        },
+        "data_description": {
+          "meter": "What the meter counts, even if your tariff has a single price.",
+          "large_family": "Raises the usage with 6% VAT from 200 to 300 kWh per 30 days. You have to request it from your supplier."
+        }
+      },
+      "reconfigure": {
+        "title": "Meter",
+        "description": "Change the sensors if they were replaced, for example by a new integration. The readings already saved are kept.",
+        "data": {
+          "counter_simples": "Total counter",
+          "counter_vazio": "Off-peak counter (Vazio)",
+          "counter_fora_de_vazio": "Outside off-peak counter (Fora de Vazio)",
+          "counter_ponta": "Peak counter (Ponta)",
+          "counter_cheias": "Mid-peak counter (Cheias)",
+          "large_family": "Large family"
+        },
+        "data_description": {
+          "large_family": "Raises the usage with 6% VAT from 200 to 300 kWh per 30 days. You have to request it from your supplier."
+        }
+      },
+      "contract": {
+        "title": "Contract",
+        "description": "The contract you have now. You can add older or newer ones later.",
+        "data": {
+          "supplier": "Supplier",
+          "start": "Start date",
+          "contracted_kva": "Contracted power",
+          "tariff": "Tariff",
+          "closing_day": "Usual closing day"
+        },
+        "data_description": {
+          "supplier": "Choose one or type its name.",
+          "closing_day": "Day of the month on which billing periods usually end. For example, 29 if your invoices go from the 30th to the 29th. Use 31 for calendar months."
+        }
+      },
+      "prices": {
+        "title": "Prices",
+        "description": "Enter the prices before VAT and before discounts, as shown in the detail pages of your invoice.",
+        "data": {
+          "price_simples": "Energy price",
+          "price_vazio": "Energy price, off-peak (Vazio)",
+          "price_fora_de_vazio": "Energy price, outside off-peak (Fora de Vazio)",
+          "price_ponta": "Energy price, peak (Ponta)",
+          "price_cheias": "Energy price, mid-peak (Cheias)",
+          "power_per_day": "Contracted power price",
+          "network_power_per_day": "Network access part of the power price",
+          "energy_discount": "Energy discount",
+          "power_discount": "Contracted power discount",
+          "discount_until": "Last day of the discounts"
+        },
+        "data_description": {
+          "network_power_per_day": "Up to 3.45 kVA this part pays 6% VAT, so it has to be calculated separately. Your invoice shows it as \"termo fixo de acesso às redes\".",
+          "discount_until": "Leave empty if the discounts don't end."
+        }
+      },
+      "fees": {
+        "title": "Fees and rounding",
+        "description": "How {supplier} bills the monthly fees. If you are not sure, keep what is suggested and compare it with your next invoice.",
+        "data": {
+          "cav_rule": "Audiovisual contribution (CAV)",
+          "dgeg_rule": "DGEG fee",
+          "cav_on_own_invoice": "The CAV comes as an invoice of its own",
+          "whole_kwh_limit": "The usage with 6% VAT is rounded to whole kWh"
+        },
+        "data_description": {
+          "cav_on_own_invoice": "The total can differ by a cent, because VAT is rounded separately."
+        }
+      },
+      "starting_point": {
+        "title": "Starting point",
+        "description": "A bill can only be calculated if the counters are known from the day it starts.",
+        "menu_options": {
+          "last_invoice": "From my last invoice",
+          "history": "From the history in Home Assistant",
+          "from_now": "Start from now"
+        },
+        "menu_option_descriptions": {
+          "last_invoice": "The most accurate: uses the invoice's dates and counters.",
+          "history": "Uses the readings already saved for these sensors.",
+          "from_now": "Ignores older readings. The first bill is the next one."
+        }
+      },
+      "last_invoice": {
+        "title": "From my last invoice",
+        "description": "Copy the billing period and the counters from the invoice.",
+        "data": {
+          "start": "First day billed",
+          "end": "Last day billed",
+          "counter_simples": "Total counter",
+          "counter_vazio": "Off-peak counter (Vazio)",
+          "counter_fora_de_vazio": "Outside off-peak counter (Fora de Vazio)",
+          "counter_ponta": "Peak counter (Ponta)",
+          "counter_cheias": "Mid-peak counter (Cheias)",
+          "total": "Total to pay"
+        },
+        "data_description": {
+          "total": "Including VAT. It is only used to compare with the calculated amount."
+        }
+      },
+      "history": {
+        "title": "Readings found",
+        "description": "There are readings since {first}.\n\nAt the end of {day} the counters were:\n\n{counters}\n\nIf you have an invoice that closed on that day, check that they are similar."
+      }
+    },
+    "error": {
+      "contracts_same_day": "Another contract already starts on this day.",
+      "invoice_outside_contract": "An invoice must be within a single contract. Check the dates of the invoice and of the contracts.",
+      "prices_same_day": "Other prices already start on this day.",
+      "closing_day": "The closing day must be between 1 and 31.",
+      "supplier_missing": "Enter the supplier.",
+      "invoice_dates": "The last day can't be before the first.",
+      "invoice_in_future": "The last day can't be in the future.",
+      "counters_incomplete": "Fill in all the counters or none.",
+      "invoices_overlap": "These dates overlap another invoice.",
+      "invoice_counters": "These counters are far from what the meter showed around that day. Check that they aren't swapped or missing a digit.",
+      "counters_went_down": "The meter counters went down. They must be running totals.",
+      "readings_differ": "The counters don't match the ones already saved.",
+      "sensor_repeated": "This sensor was already chosen for another counter.",
+      "sensor_not_energy": "This sensor has no energy value in Wh, kWh or MWh right now."
+    },
+    "abort": {
+      "already_configured": "These sensors are already set up."
+    }
+  },
+  "config_subentries": {
+    "contract": {
+      "entry_type": "Contract",
+      "initiate_flow": {
+        "user": "Switch supplier",
+        "reconfigure": "Edit contract"
+      },
+      "step": {
+        "contract": {
+          "title": "Contract",
+          "description": "The previous contract ends the day before this one starts.",
+          "data": {
+            "supplier": "Supplier",
+            "start": "Start date",
+            "contracted_kva": "Contracted power",
+            "tariff": "Tariff",
+            "closing_day": "Usual closing day"
+          },
+          "data_description": {
+            "supplier": "Choose one or type its name.",
+            "closing_day": "Day of the month on which billing periods usually end. For example, 29 if your invoices go from the 30th to the 29th. Use 31 for calendar months."
+          }
+        },
+        "prices": {
+          "title": "Prices",
+          "description": "Enter the prices before VAT and before discounts, as shown in the detail pages of your invoice.",
+          "data": {
+            "price_simples": "Energy price",
+            "price_vazio": "Energy price, off-peak (Vazio)",
+            "price_fora_de_vazio": "Energy price, outside off-peak (Fora de Vazio)",
+            "price_ponta": "Energy price, peak (Ponta)",
+            "price_cheias": "Energy price, mid-peak (Cheias)",
+            "power_per_day": "Contracted power price",
+            "network_power_per_day": "Network access part of the power price",
+            "energy_discount": "Energy discount",
+            "power_discount": "Contracted power discount",
+            "discount_until": "Last day of the discounts"
+          },
+          "data_description": {
+            "network_power_per_day": "Up to 3.45 kVA this part pays 6% VAT, so it has to be calculated separately. Your invoice shows it as \"termo fixo de acesso às redes\".",
+            "discount_until": "Leave empty if the discounts don't end."
+          }
+        },
+        "fees": {
+          "title": "Fees and rounding",
+          "description": "How {supplier} bills the monthly fees. If you are not sure, keep what is suggested and compare it with your next invoice.",
+          "data": {
+            "cav_rule": "Audiovisual contribution (CAV)",
+            "dgeg_rule": "DGEG fee",
+            "cav_on_own_invoice": "The CAV comes as an invoice of its own",
+            "whole_kwh_limit": "The usage with 6% VAT is rounded to whole kWh"
+          },
+          "data_description": {
+            "cav_on_own_invoice": "The total can differ by a cent, because VAT is rounded separately."
+          }
+        }
+      },
+      "error": {
+        "contracts_same_day": "Another contract already starts on this day.",
+        "invoice_outside_contract": "An invoice must be within a single contract. Check the dates of the invoice and of the contracts.",
+        "prices_same_day": "Other prices already start on this day.",
+        "closing_day": "The closing day must be between 1 and 31.",
+        "supplier_missing": "Enter the supplier.",
+        "invoice_counters": "These counters are far from what the meter showed around that day. Check that they aren't swapped or missing a digit.",
+        "readings_differ": "The counters don't match the ones already saved.",
+        "counters_went_down": "The meter counters went down. They must be running totals."
+      }
+    },
+    "prices": {
+      "entry_type": "Prices",
+      "initiate_flow": {
+        "user": "Add prices",
+        "reconfigure": "Edit prices"
+      },
+      "step": {
+        "dates": {
+          "title": "New prices",
+          "description": "For a price change with the same supplier, or a new contracted power or tariff. Bills are split on the day it starts.",
+          "data": {
+            "valid_from": "Start date",
+            "contracted_kva": "Contracted power",
+            "tariff": "Tariff"
+          }
+        },
+        "prices": {
+          "title": "Prices",
+          "description": "Enter the prices before VAT and before discounts, as shown in the detail pages of your invoice.",
+          "data": {
+            "price_simples": "Energy price",
+            "price_vazio": "Energy price, off-peak (Vazio)",
+            "price_fora_de_vazio": "Energy price, outside off-peak (Fora de Vazio)",
+            "price_ponta": "Energy price, peak (Ponta)",
+            "price_cheias": "Energy price, mid-peak (Cheias)",
+            "power_per_day": "Contracted power price",
+            "network_power_per_day": "Network access part of the power price",
+            "energy_discount": "Energy discount",
+            "power_discount": "Contracted power discount",
+            "discount_until": "Last day of the discounts"
+          },
+          "data_description": {
+            "network_power_per_day": "Up to 3.45 kVA this part pays 6% VAT, so it has to be calculated separately. Your invoice shows it as \"termo fixo de acesso às redes\".",
+            "discount_until": "Leave empty if the discounts don't end."
+          }
+        }
+      },
+      "error": {
+        "prices_before_contract": "There is no contract on this day.",
+        "prices_on_contract_start": "The contract starts on this day. Edit the contract's prices instead.",
+        "prices_same_day": "Other prices already start on this day.",
+        "readings_differ": "The counters don't match the ones already saved.",
+        "counters_went_down": "The meter counters went down. They must be running totals."
+      }
+    },
+    "invoice": {
+      "entry_type": "Invoice",
+      "initiate_flow": {
+        "user": "Add invoice",
+        "reconfigure": "Edit invoice"
+      },
+      "step": {
+        "invoice": {
+          "title": "Invoice",
+          "description": "Optional. Corrects the dates and counters of a bill, and compares the total. Leave empty whatever you don't want to correct.",
+          "data": {
+            "start": "First day billed",
+            "end": "Last day billed",
+            "counter_simples": "Total counter",
+            "counter_vazio": "Off-peak counter (Vazio)",
+            "counter_fora_de_vazio": "Outside off-peak counter (Fora de Vazio)",
+            "counter_ponta": "Peak counter (Ponta)",
+            "counter_cheias": "Mid-peak counter (Cheias)",
+            "total": "Total to pay"
+          },
+          "data_description": {
+            "total": "Including VAT. It is only used to compare with the calculated amount."
+          },
+          "sections": {
+            "fees": {
+              "name": "Fees billed",
+              "description": "Only if they are not what your contract settings give.",
+              "data": {
+                "cav_months": "Months of audiovisual contribution",
+                "dgeg_months": "Months of DGEG fee"
+              }
+            }
+          }
+        }
+      },
+      "error": {
+        "invoice_dates": "The last day can't be before the first.",
+        "invoice_in_future": "The last day can't be in the future.",
+        "counters_incomplete": "Fill in all the counters or none.",
+        "invoices_overlap": "These dates overlap another invoice.",
+        "invoice_outside_contract": "An invoice must be within a single contract. Check the dates of the invoice and of the contracts.",
+        "invoice_counters": "These counters are far from what the meter showed around that day. Check that they aren't swapped or missing a digit.",
+        "counters_went_down": "The meter counters went down. They must be running totals.",
+        "readings_differ": "The counters don't match the ones already saved."
+      }
+    }
+  },
+  "selector": {
+    "meter": {
+      "options": {
+        "simples": "One counter",
+        "bi_horario": "Two counters: Vazio and Fora de Vazio",
+        "tri_horario": "Three counters: Vazio, Ponta and Cheias"
+      }
+    },
+    "schedule": {
+      "options": {
+        "simples": "Single rate (simples)",
+        "bi_horario": "Two rates (bi-horária)",
+        "tri_horario": "Three rates (tri-horária)"
+      }
+    },
+    "fee_rule": {
+      "options": {
+        "per_bill": "One month on every bill",
+        "skip_partial_first_bill": "One month per bill, except on a partial first bill",
+        "by_day": "In proportion to the days"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "current_bill": {
+        "name": "Current bill",
+        "state_attributes": {
+          "start": {
+            "name": "Start"
+          },
+          "end": {
+            "name": "End"
+          },
+          "supplier": {
+            "name": "Supplier"
+          },
+          "usage": {
+            "name": "Usage (kWh)"
+          },
+          "energy": {
+            "name": "Energy before VAT"
+          },
+          "power": {
+            "name": "Contracted power before VAT"
+          },
+          "taxes_and_fees": {
+            "name": "Taxes and fees before VAT"
+          },
+          "vat": {
+            "name": "VAT"
+          },
+          "estimated": {
+            "name": "Some usage was estimated"
+          }
+        }
+      },
+      "projected_bill": {
+        "name": "Projected bill",
+        "state_attributes": {
+          "start": {
+            "name": "Start"
+          },
+          "end": {
+            "name": "End"
+          },
+          "supplier": {
+            "name": "Supplier"
+          },
+          "usage": {
+            "name": "Usage (kWh)"
+          },
+          "energy": {
+            "name": "Energy before VAT"
+          },
+          "power": {
+            "name": "Contracted power before VAT"
+          },
+          "taxes_and_fees": {
+            "name": "Taxes and fees before VAT"
+          },
+          "vat": {
+            "name": "VAT"
+          },
+          "estimated": {
+            "name": "Some usage was estimated"
+          }
+        }
+      },
+      "this_month": {
+        "name": "This month",
+        "state_attributes": {
+          "start": {
+            "name": "Start"
+          },
+          "usage": {
+            "name": "Usage (kWh)"
+          },
+          "energy": {
+            "name": "Energy before VAT"
+          },
+          "power": {
+            "name": "Contracted power before VAT"
+          },
+          "taxes_and_fees": {
+            "name": "Taxes and fees before VAT"
+          },
+          "vat": {
+            "name": "VAT"
+          },
+          "estimated": {
+            "name": "Some usage was estimated"
+          }
+        }
+      },
+      "last_bill": {
+        "name": "Last bill",
+        "state_attributes": {
+          "start": {
+            "name": "Start"
+          },
+          "end": {
+            "name": "End"
+          },
+          "supplier": {
+            "name": "Supplier"
+          },
+          "usage": {
+            "name": "Usage (kWh)"
+          },
+          "energy": {
+            "name": "Energy before VAT"
+          },
+          "power": {
+            "name": "Contracted power before VAT"
+          },
+          "taxes_and_fees": {
+            "name": "Taxes and fees before VAT"
+          },
+          "vat": {
+            "name": "VAT"
+          },
+          "estimated": {
+            "name": "Some usage was estimated"
+          },
+          "invoice_total": {
+            "name": "Invoice total"
+          },
+          "difference": {
+            "name": "Difference to the invoice"
+          }
+        }
+      },
+      "energy_price_simples": {
+        "name": "Energy price"
+      },
+      "energy_price_vazio": {
+        "name": "Energy price Vazio"
+      },
+      "energy_price_fora_de_vazio": {
+        "name": "Energy price Fora de Vazio"
+      },
+      "energy_price_ponta": {
+        "name": "Energy price Ponta"
+      },
+      "energy_price_cheias": {
+        "name": "Energy price Cheias"
+      }
+    }
+  },
+  "issues": {
+    "no_contract": {
+      "title": "{name}: there is no contract",
+      "description": "Bills need a contract. Use **Switch supplier** on the integration page to add one."
+    },
+    "meter_went_back": {
+      "title": "{name}: the meter went back",
+      "description": "The meter now shows less than the last saved reading, or much more than can be used in a day, so today's reading was ignored. If this doesn't clear up tomorrow, check the sensors chosen for the meter."
+    },
+    "counters_went_down": {
+      "title": "{name}: the meter counters went down",
+      "description": "The reading of {day} is lower than the one before it, so bills would be wrong. They stay unavailable until this is fixed."
+    },
+    "invoice_counters": {
+      "title": "{name}: check the counters of an invoice",
+      "description": "The counters on the invoice that ends on {day} are far from what the meter showed. Edit that invoice on the integration page."
+    },
+    "invoice_outside_contract": {
+      "title": "{name}: an invoice has no contract",
+      "description": "The invoice that starts on {day} is not within a single contract. Check the dates of the invoice and of the contracts on the integration page."
+    },
+    "invoices_overlap": {
+      "title": "{name}: two invoices overlap",
+      "description": "The invoice that ends on {day} overlaps the next one. Edit one of them on the integration page."
+    },
+    "contracts_same_day": {
+      "title": "{name}: two contracts start on the same day",
+      "description": "Two contracts start on {day}. Edit or delete one of them on the integration page."
+    },
+    "prices_same_day": {
+      "title": "{name}: repeated prices",
+      "description": "Two sets of prices start on the same day. Edit or delete one of them on the integration page."
+    },
+    "readings_differ": {
+      "title": "{name}: the counters changed",
+      "description": "An invoice doesn't have the same counters as the meter. Edit it on the integration page."
+    },
+    "tariff_needs_counters": {
+      "title": "{name}: the tariff needs other counters",
+      "description": "The meter doesn't have the counters needed for one of your tariffs. Check the contracts and prices on the integration page."
+    }
+  }
+}
