@@ -5,13 +5,21 @@ This module has no Home Assistant dependencies.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from .account import Account, Contract, Counters, DatedTerms, FeeRule, Invoice
+from .account import (
+    Account,
+    Contract,
+    Counters,
+    DatedTerms,
+    FeeRule,
+    Invoice,
+    MeterChange,
+)
 from .billing import ZERO, Index, IndexKind, Period, Terms
 from .const import (
     CONF_CAV_MONTHS,
@@ -20,6 +28,7 @@ from .const import (
     CONF_CLOSING_DAY,
     CONF_CONTRACT,
     CONF_CONTRACTED_KVA,
+    CONF_DAY,
     CONF_DGEG_MONTHS,
     CONF_DGEG_RULE,
     CONF_DISCOUNT_UNTIL,
@@ -43,9 +52,12 @@ from .const import (
     PRICING_FIXED,
     SUBENTRY_CONTRACT,
     SUBENTRY_INVOICE,
+    SUBENTRY_METER_CHANGE,
     SUBENTRY_PRICES,
     counter_key,
     network_price_key,
+    new_counter_key,
+    old_counter_key,
     price_key,
 )
 from .market import Market
@@ -53,7 +65,7 @@ from .market import Market
 
 @dataclass(frozen=True, kw_only=True)
 class Record:
-    """A contract, a set of prices or an invoice, as it was saved."""
+    """A contract, prices, an invoice or a new meter, as it was saved."""
 
     record_id: str
     kind: str
@@ -84,9 +96,26 @@ def build_account(
             for record in records
             if record.kind == SUBENTRY_INVOICE
         ],
+        meter_changes=meter_changes(records),
         readings=readings,
         large_family=settings.get(CONF_LARGE_FAMILY, False),
         market=market,
+    )
+
+
+def meter_changes(records: Iterable[Record]) -> list[MeterChange]:
+    """Return when the meter was replaced, oldest first."""
+    return sorted(
+        (
+            MeterChange(
+                day=date.fromisoformat(record.data[CONF_DAY]),
+                old=counters_from(record.data, old_counter_key),
+                new=counters_from(record.data, new_counter_key),
+            )
+            for record in records
+            if record.kind == SUBENTRY_METER_CHANGE
+        ),
+        key=lambda change: change.day,
     )
 
 
@@ -137,12 +166,14 @@ def prices_on(records: Iterable[Record], day: date) -> Mapping[str, Any] | None:
     return max(later, key=lambda data: data[CONF_VALID_FROM], default=contract.data)
 
 
-def counters_from(data: Mapping[str, Any]) -> dict[Period, Decimal]:
+def counters_from(
+    data: Mapping[str, Any], key: Callable[[Period], str] = counter_key
+) -> dict[Period, Decimal]:
     """Return the counters filled in on a form."""
     return {
-        period: to_decimal(data[counter_key(period)])
+        period: to_decimal(data[key(period)])
         for period in Period
-        if data.get(counter_key(period)) is not None
+        if data.get(key(period)) is not None
     }
 
 

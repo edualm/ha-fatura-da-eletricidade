@@ -11,16 +11,20 @@ import pytest
 from custom_components.fatura_da_eletricidade.account import (
     Account,
     AccountBill,
+    AccountError,
     Contract,
     DatedTerms,
     FeeRule,
     Invoice,
+    MeterChange,
+    Problem,
 )
 from custom_components.fatura_da_eletricidade.billing import (
     LineKind,
     Period,
     Terms,
 )
+from custom_components.fatura_da_eletricidade.readings import merge_history
 
 from .test_invoices import EDP_2025, EDP_2026, GALP_2025
 
@@ -421,3 +425,93 @@ def test_rejects_conflicting_data() -> None:
             contracts=[base],
             readings={start: simple(1), start + ONE_DAY: tri(1, 1, 1)},
         )
+
+
+def test_replaced_meters() -> None:
+    """Bills go on when the counters start again, as often as it happens."""
+    start = date(2026, 4, 30)
+    first, second = date(2026, 5, 10), date(2026, 5, 20)
+    end = date(2026, 5, 29)
+    changes = [
+        MeterChange(day=second, old=simple(110), new=simple(0)),
+        MeterChange(day=first, old=simple(5050), new=simple(10)),
+    ]
+    readings = {
+        start - ONE_DAY: simple(5000),
+        first - ONE_DAY: simple("5049.5"),
+        first: simple(15),
+        second - ONE_DAY: simple(109),
+        second: simple(3),
+        end: simple(40),
+    }
+    account = Account(
+        contracts=[contract(start)], readings=readings, meter_changes=changes
+    )
+    [bill] = account.bills()
+    assert usage(bill) == 50 + 100 + 40
+
+    # The counters on an invoice are the ones of the meter in use by then.
+    invoice = Invoice(start=start, end=end, counters=simple(41))
+    account = Account(
+        contracts=[contract(start)],
+        readings=readings,
+        meter_changes=changes,
+        invoices=[invoice],
+    )
+    assert usage(account.bills()[0]) == 191
+
+
+@pytest.mark.parametrize(
+    ("day", "old", "new", "problem"),
+    [
+        (11, 5040, 0, Problem.METER_COUNTERS),
+        (11, 50500, 0, Problem.METER_COUNTERS),
+        (11, 5050, 20, Problem.METER_COUNTERS),
+        (5, 5050, 0, Problem.COUNTERS_WENT_DOWN),
+        (11, None, 0, Problem.READINGS_DIFFER),
+    ],
+)
+def test_replaced_meter_must_fit(
+    day: int, old: int | None, new: int, problem: Problem
+) -> None:
+    """Counters that don't go with the readings aren't usage."""
+    change = MeterChange(
+        day=date(2026, 5, day),
+        old=tri(1, 1, 1) if old is None else simple(old),
+        new=simple(new),
+    )
+    readings = {
+        date(2026, 5, 1): simple(5000),
+        date(2026, 5, 10): simple(5045),
+        date(2026, 5, 11): simple(5),
+    }
+    with pytest.raises(AccountError) as error:
+        Account(contracts=[], readings=readings, meter_changes=[change])
+    assert error.value.problem is problem
+
+
+def test_one_replacement_a_day() -> None:
+    """Two on the same day could be in any order."""
+    change = MeterChange(day=date(2026, 5, 1), old=simple(9), new=simple(0))
+    with pytest.raises(AccountError) as error:
+        Account(contracts=[], readings={}, meter_changes=[change, change])
+    assert error.value.problem is Problem.METER_CHANGES_SAME_DAY
+
+
+def test_history_from_before_a_replacement() -> None:
+    """Older readings are only used once it is known that the meter changed."""
+    days = [date(2026, 5, day) for day in (1, 2, 3, 4)]
+    history = {days[0]: simple(5000), days[1]: simple(5010)}
+    # The first new meter broke before it was read.
+    changes = [
+        MeterChange(day=days[2], old=simple(5015), new=simple(3000)),
+        MeterChange(day=days[3], old=simple(3001), new=simple(0)),
+    ]
+    readings = {days[3]: simple(5)}
+    assert merge_history(readings, history) == readings
+    merged = merge_history(readings, history, changes)
+    assert merged == history | readings
+    account = Account(
+        contracts=[contract(days[1])], readings=merged, meter_changes=changes
+    )
+    assert usage(account.bills()[0]) == 10 + 5 + 1 + 5

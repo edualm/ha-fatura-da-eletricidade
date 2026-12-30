@@ -107,7 +107,12 @@ def set_meter(hass: HomeAssistant, counters: Mapping[str, Any]) -> None:
         )
 
 
-async def add_history(hass: HomeAssistant, first: date, last: date) -> None:
+async def add_history(
+    hass: HomeAssistant,
+    first: date,
+    last: date,
+    replaced: Mapping[str, D] | None = None,
+) -> None:
     """Add hourly statistics like the ones a meter leaves behind."""
     for period, entity_id in SENSORS.items():
         rows = []
@@ -117,6 +122,7 @@ async def add_history(hass: HomeAssistant, first: date, last: date) -> None:
             hour_start = start + timedelta(hours=hour)
             kwh = counters_on(first - ONE_DAY)[period]
             kwh += DAILY[period] * (hour + 1) / 24
+            kwh -= replaced[period] if replaced else 0
             rows.append(StatisticData(start=hour_start, state=float(kwh), sum=0))
         async_import_statistics(
             hass,
@@ -461,6 +467,88 @@ async def test_ignores_impossible_readings(
     set_meter(hass, counters_on(TODAY + ONE_DAY * 2))
     await go_to(hass, freezer, TODAY + ONE_DAY * 3, time(0))
     assert issue not in issue_registry.issues
+
+
+async def test_replaced_meter(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """Bills go on after a new meter, even if it is only noticed days later."""
+    entry = await set_up(hass)
+    await go_to(hass, freezer, TODAY + ONE_DAY, time(0))
+    installed, noticed = TODAY + ONE_DAY, TODAY + ONE_DAY * 11
+    # The new meter starts at 2 kWh, from what the old one last showed.
+    replaced = {period: kwh - 2 for period, kwh in counters_on(TODAY).items()}
+
+    def shown(day: date) -> dict[str, D]:
+        return {p: kwh - replaced[p] for p, kwh in counters_on(day).items()}
+
+    issue = (DOMAIN, f"meter_went_back_{entry.entry_id}")
+    set_meter(hass, shown(installed))
+    await go_to(hass, freezer, installed + ONE_DAY, time(0))
+    assert issue in issue_registry.issues
+    await add_history(hass, installed, noticed - ONE_DAY, replaced)
+    set_meter(hass, shown(noticed))
+    await go_to(hass, freezer, noticed)
+    assert max(entry.runtime_data.readings) == TODAY
+
+    screens = await open_subentry(hass, entry, "meter_change")
+    suggested = screens.suggested()
+    assert suggested == {"day": installed.isoformat()} | {
+        f"old_counter_{period}": float(kwh)
+        for period, kwh in counters_on(TODAY).items()
+    }
+    right = suggested | {f"new_counter_{period}": 2 for period in SENSORS}
+    for wrong, errors in (
+        ({"day": "2027-02-01"}, {"day": "meter_change_in_future"}),
+        ({"day": "2026-12-10"}, {"base": "counters_went_down"}),
+        ({"old_counter_ponta": 40000}, {"base": "meter_counters"}),
+        # Only what the meter shows now tells that this is too much.
+        ({"new_counter_ponta": 90}, {"base": "meter_counters"}),
+    ):
+        result = await screens.fill("meter_change", right | wrong)
+        assert result["errors"] == errors
+    result = await screens.fill("meter_change", right)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+
+    assert issue not in issue_registry.issues
+    # The days that were ignored are looked up again, but only this once.
+    missed = {installed + ONE_DAY * n for n in range(10)}
+    assert missed <= entry.runtime_data.readings.keys()
+    saved = hass_storage[f"{DOMAIN}.{entry.entry_id}"]["data"]
+    assert saved["checked_with"] == [installed.isoformat()]
+    expected = expected_account(CLOSED, noticed)
+    for key, bill in (
+        ("current_bill", expected.bill_on(noticed)),
+        ("projected_bill", expected.projected_bill(noticed)),
+        ("last_bill", expected.last_bill(noticed)),
+    ):
+        state = sensor(hass, key)
+        assert D(state.state) == bill.bill.total
+        assert state.attributes["estimated"] is False
+
+    # Midnight goes on as before, and the replacement can be corrected.
+    set_meter(hass, shown(noticed + ONE_DAY))
+    await go_to(hass, freezer, noticed + ONE_DAY * 2, time(0))
+    assert max(entry.runtime_data.readings) == noticed + ONE_DAY * 2
+    [change] = entry.get_subentries_of_type("meter_change")
+    screens = await open_subentry(hass, entry, "meter_change")
+    result = await screens.fill("meter_change", right)
+    assert result["errors"] == {"base": "meter_changes_same_day"}
+    screens = await open_subentry(hass, entry, "meter_change", change.subentry_id)
+    assert screens.suggested() == right
+    result = await screens.fill("meter_change", right)
+    assert result["reason"] == "reconfigure_successful"
+
+    # Without it the counters would have gone down.
+    hass.config_entries.async_remove_subentry(entry, change.subentry_id)
+    await hass.async_block_till_done()
+    issues = {i.translation_key for i in issue_registry.issues.values()}
+    assert "counters_went_down" in issues
+    assert issues <= TRANSLATIONS["issues"].keys()
 
 
 async def test_history_needs_every_counter(hass: HomeAssistant) -> None:

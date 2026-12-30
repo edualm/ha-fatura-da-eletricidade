@@ -23,6 +23,9 @@ Later changes have their own buttons on the integration's page:
 - **Add prices:** new prices, contracted power or tariff with the same supplier.
 - **Add invoice:** optional. Corrects a bill's dates, counters or fees, and compares
   the total.
+- **Replace meter:** the counters start again on the new meter. It has to have the same
+  counters as the old one. For another kind of meter, delete the integration and add it
+  again.
 
 ## Sensors
 
@@ -137,6 +140,9 @@ E-REDES publishes the loss profiles for the next year every December. To add the
 uv run scripts/update_losses.py Perfis_Perdas_E-REDES_2027.xlsx
 ```
 
+A replaced meter doesn't change the saved readings, which are always what the meter
+showed. Usage goes on from the old meter's last counters when bills are worked out.
+
 ## Development
 
 ```sh
@@ -144,6 +150,10 @@ uv run pytest
 uv run ruff check
 uv run ruff format --check
 ```
+
+## Licence
+
+[MIT](LICENSE)
 
 [lei]: https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/legislacao/diplomas_legislativos/Documents/Lei_38_2024.pdf
 [portaria]: https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/legislacao/diplomas_legislativos/Documents/Portaria_247_A_2020.pdf

@@ -21,7 +21,15 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .account import ONE_DAY, Account, AccountBill, AccountError, Counters, MonthCost
+from .account import (
+    ONE_DAY,
+    Account,
+    AccountBill,
+    AccountError,
+    Counters,
+    MonthCost,
+    follows,
+)
 from .billing import TAX_RULES, Period
 from .const import (
     CONF_HISTORY_FROM,
@@ -34,11 +42,10 @@ from .market_data import MarketData, omie_ready
 from .readings import (
     Readings,
     async_read_history,
-    follows,
     merge_history,
     read_counters,
 )
-from .records import Record, build_account, indexed_since
+from .records import Record, build_account, indexed_since, meter_changes
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -66,7 +73,7 @@ class Figures:
 
 
 def entry_records(entry: ConfigEntry) -> list[Record]:
-    """Return an entry's contracts, prices and invoices."""
+    """Return an entry's contracts, prices, invoices and new meters."""
     return [
         Record(
             record_id=subentry.subentry_id,
@@ -87,6 +94,7 @@ class FaturaCoordinator(DataUpdateCoordinator[Figures]):
         super().__init__(hass, _LOGGER, config_entry=entry, name=entry.title)
         self._sensors: Mapping[str, str] = entry.data[CONF_SENSORS]
         self._records = entry_records(entry)
+        self._meter_changes = meter_changes(self._records)
         self._readings = Readings(hass, entry.entry_id)
         self._indexed_since = indexed_since(self._records)
         self._market = (
@@ -102,6 +110,8 @@ class FaturaCoordinator(DataUpdateCoordinator[Figures]):
         """Load the readings and start following the meter."""
         await self._readings.async_load()
         self._read_meter()
+        if not self._went_back:
+            self._report(ISSUE_METER_WENT_BACK, active=False)
         await self._async_fill_from_history()
         if self._market is not None:
             await self._market.async_load()
@@ -158,7 +168,9 @@ class FaturaCoordinator(DataUpdateCoordinator[Figures]):
         today = dt_util.now().date()
         if self._readings.days:
             last = max(self._readings.days)
-            if not follows(last, self._readings.days[last], today, counters):
+            if not follows(
+                last, self._readings.days[last], today, counters, self._meter_changes
+            ):
                 self._went_back = True
                 return None
         self._went_back = False
@@ -253,7 +265,13 @@ class FaturaCoordinator(DataUpdateCoordinator[Figures]):
         today = dt_util.now().date()
 
         store = self._readings
-        if store.checked_from is None or store.checked_from > first:
+        # Readings that didn't fit may do so once a new meter is known.
+        meters = [change.day.isoformat() for change in self._meter_changes]
+        if (
+            store.checked_from is None
+            or store.checked_from > first
+            or store.checked_with != meters
+        ):
             search_from = first
         else:
             recent = (today - ONE_DAY * days for days in range(RETRY_DAYS, 0, -1))
@@ -266,10 +284,11 @@ class FaturaCoordinator(DataUpdateCoordinator[Figures]):
         history = await async_read_history(
             self.hass, self._sensors, search_from, today - ONE_DAY
         )
-        merged = merge_history(self.readings, history)
+        merged = merge_history(self.readings, history, self._meter_changes)
         merged.pop(today, None)
         store.days = merged
         store.checked_from = min(first, store.checked_from or first)
+        store.checked_with = meters
         await store.async_save()
 
     @callback

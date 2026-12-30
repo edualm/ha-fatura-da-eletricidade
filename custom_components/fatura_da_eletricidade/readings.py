@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
 from itertools import pairwise
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 from homeassistant.components.recorder.statistics import statistics_during_period
 from homeassistant.const import (
@@ -22,14 +22,19 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import EnergyConverter
 
-from .account import KWH_STEP, ONE_DAY, READING_TOLERANCE, Counters
+from .account import (
+    KWH_STEP,
+    MAX_DAILY_KWH,
+    ONE_DAY,
+    Counters,
+    MeterChange,
+    follows,
+)
 from .billing import Period
 from .const import DOMAIN
 from .market import QUARTER_SECONDS, quarter_of
 
 STORAGE_VERSION = 1
-# More than the highest normal low voltage power can use in a day.
-MAX_DAILY_KWH = Decimal(1000)
 
 
 class StoredReadings(TypedDict):
@@ -37,6 +42,8 @@ class StoredReadings(TypedDict):
 
     # The first day already looked up in Home Assistant's history.
     checked_from: str | None
+    # The meter replacements known at the time. Older versions don't have it.
+    checked_with: NotRequired[list[str]]
     readings: dict[str, dict[str, str]]
 
 
@@ -50,6 +57,7 @@ class Readings:
         )
         self.days: dict[date, Counters] = {}
         self.checked_from: date | None = None
+        self.checked_with: list[str] = []
 
     async def async_load(self) -> None:
         """Load the saved readings."""
@@ -61,6 +69,7 @@ class Readings:
             }
             for day, counters in stored["readings"].items()
         }
+        self.checked_with = stored.get("checked_with", [])
         if stored["checked_from"] is not None:
             self.checked_from = date.fromisoformat(stored["checked_from"])
 
@@ -69,6 +78,7 @@ class Readings:
         await self._store.async_save(
             StoredReadings(
                 checked_from=self.checked_from and self.checked_from.isoformat(),
+                checked_with=self.checked_with,
                 readings={
                     day.isoformat(): {
                         period.value: str(kwh) for period, kwh in counters.items()
@@ -197,23 +207,15 @@ def _spread(counters: Mapping[int, float]) -> dict[int, float]:
     return used
 
 
-def follows(older_day: date, older: Counters, newer_day: date, newer: Counters) -> bool:
-    """Return whether one reading can come after another on the same meter."""
-    if older.keys() != newer.keys():
-        return False
-    most = MAX_DAILY_KWH * ((newer_day - older_day).days + 1)
-    return all(
-        -READING_TOLERANCE <= newer[period] - older[period] <= most for period in older
-    )
-
-
 def merge_history(
-    readings: Mapping[date, Counters], history: Mapping[date, Counters]
+    readings: Mapping[date, Counters],
+    history: Mapping[date, Counters],
+    changes: Sequence[MeterChange] = (),
 ) -> dict[date, Counters]:
     """Add the days from history that agree with the readings around them.
 
-    It goes back from the newest reading, so counters from a previous meter and
-    momentary wrong values are left out.
+    It goes back from the newest reading, so momentary wrong values are left out,
+    and so are a previous meter's counters if its replacement isn't known.
     """
     merged: dict[date, Counters] = {}
     newer: tuple[date, Counters] | None = None
@@ -223,10 +225,10 @@ def merge_history(
         else:
             counters = history[day]
             older_day = max((d for d in readings if d < day), default=None)
-            if newer is not None and not follows(day, counters, *newer):
+            if newer is not None and not follows(day, counters, *newer, changes):
                 continue
             if older_day is not None and not follows(
-                older_day, readings[older_day], day, counters
+                older_day, readings[older_day], day, counters, changes
             ):
                 continue
         merged[day] = counters

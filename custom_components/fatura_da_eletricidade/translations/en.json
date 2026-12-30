@@ -46,6 +46,7 @@
         },
         "data_description": {
           "supplier": "Choose one or type its name.",
+          "start": "First day with this supplier, even if it was years ago. It is not the start of your current bill.",
           "pricing": "Indexed tariffs follow the OMIE market. The supplier's offer sheet (ficha normalizada) says which kind it is, and the values for the next screen.",
           "closing_day": "Day of the month on which billing periods usually end. For example, 29 if your invoices go from the 30th to the 29th. Use 31 for calendar months."
         }
@@ -178,6 +179,7 @@
           },
           "data_description": {
             "supplier": "Choose one or type its name.",
+            "start": "First day with this supplier, even if it was years ago. It is not the start of your current bill.",
             "pricing": "Indexed tariffs follow the OMIE market. The supplier's offer sheet (ficha normalizada) says which kind it is, and the values for the next screen.",
             "closing_day": "Day of the month on which billing periods usually end. For example, 29 if your invoices go from the 30th to the 29th. Use 31 for calendar months."
           }
@@ -356,6 +358,43 @@
         "invoice_counters": "These counters are far from what the meter showed around that day. Check that they aren't swapped or missing a digit.",
         "counters_went_down": "The meter counters went down. They must be running totals.",
         "readings_differ": "The counters don't match the ones already saved."
+      }
+    },
+    "meter_change": {
+      "entry_type": "New meter",
+      "initiate_flow": {
+        "user": "Replace meter",
+        "reconfigure": "Edit new meter"
+      },
+      "step": {
+        "meter_change": {
+          "title": "New meter",
+          "description": "Use this if the meter was replaced by one of the same kind. The sheet left by the technician has the counters. If you do not have it, keep the suggested values, which are the last ones received from the old meter.",
+          "data": {
+            "day": "Day it was replaced",
+            "old_counter_simples": "Old meter, last counter: Total",
+            "old_counter_vazio": "Old meter, last counter: Vazio",
+            "old_counter_fora_de_vazio": "Old meter, last counter: Fora de Vazio",
+            "old_counter_ponta": "Old meter, last counter: Ponta",
+            "old_counter_cheias": "Old meter, last counter: Cheias",
+            "new_counter_simples": "New meter, first counter: Total",
+            "new_counter_vazio": "New meter, first counter: Vazio",
+            "new_counter_fora_de_vazio": "New meter, first counter: Fora de Vazio",
+            "new_counter_ponta": "New meter, first counter: Ponta",
+            "new_counter_cheias": "New meter, first counter: Cheias"
+          },
+          "data_description": {
+            "day": "If the new meter has other sensors, choose them first with **Reconfigure** in the menu of the integration."
+          }
+        }
+      },
+      "error": {
+        "meter_change_in_future": "The day can't be in the future.",
+        "meter_changes_same_day": "The meter was already replaced on this day.",
+        "meter_counters": "These counters don't fit the readings around that day. Check the day, and that the counters aren't swapped or missing a digit.",
+        "invoice_counters": "These counters are far from what the meter showed around that day. Check that they aren't swapped or missing a digit.",
+        "readings_differ": "The counters don't match the ones already saved.",
+        "counters_went_down": "With this day and these counters, the readings would go down. Check them."
       }
     }
   },
@@ -555,11 +594,11 @@
     },
     "meter_went_back": {
       "title": "{name}: the meter went back",
-      "description": "The meter now shows less than the last saved reading, or much more than can be used in a day, so today's reading was ignored. If this doesn't clear up tomorrow, check the sensors chosen for the meter."
+      "description": "The meter now shows less than the last saved reading, or much more than can be used in a day, so today's reading was ignored. If the meter was replaced, use **Replace meter** on the integration page. Otherwise, if this doesn't clear up tomorrow, check the sensors chosen for the meter."
     },
     "counters_went_down": {
       "title": "{name}: the meter counters went down",
-      "description": "The reading of {day} is lower than the one before it, so bills would be wrong. They stay unavailable until this is fixed."
+      "description": "The reading of {day} is lower than the one before it, so bills would be wrong. They stay unavailable until this is fixed. If the meter was replaced, use **Replace meter** on the integration page."
     },
     "invoice_counters": {
       "title": "{name}: check the counters of an invoice",
@@ -572,6 +611,14 @@
     "invoices_overlap": {
       "title": "{name}: two invoices overlap",
       "description": "The invoice that ends on {day} overlaps the next one. Edit one of them on the integration page."
+    },
+    "meter_counters": {
+      "title": "{name}: check the counters of the new meter",
+      "description": "The counters of the meter replaced on {day} don't fit the readings around that day. Edit the new meter on the integration page."
+    },
+    "meter_changes_same_day": {
+      "title": "{name}: the meter was replaced twice on the same day",
+      "description": "There are two new meters on {day}. Edit or delete one of them on the integration page."
     },
     "contracts_same_day": {
       "title": "{name}: two contracts start on the same day",

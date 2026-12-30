@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from calendar import monthrange
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from copy import copy
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
@@ -52,6 +52,8 @@ KWH_STEP = Decimal("0.001")
 PRICE_STEP = Decimal("0.00001")
 # Suppliers bill estimates, which can be this far from what the meter showed.
 MAX_ESTIMATE_ERROR = Decimal(500)
+# More than the highest normal low voltage power can use in a day.
+MAX_DAILY_KWH = Decimal(1000)
 # Projections follow the average usage of this many days.
 PROJECTION_DAYS = 30
 
@@ -73,6 +75,8 @@ class Problem(StrEnum):
     COUNTERS_WENT_DOWN = "counters_went_down"
     TARIFF_NEEDS_COUNTERS = "tariff_needs_counters"
     LOSSES_MISSING = "losses_missing"
+    METER_CHANGES_SAME_DAY = "meter_changes_same_day"
+    METER_COUNTERS = "meter_counters"
 
 
 class AccountError(ValueError):
@@ -175,6 +179,18 @@ class Invoice:
 
 
 @dataclass(frozen=True, kw_only=True)
+class MeterChange:
+    """A meter that was replaced by another one of the same kind."""
+
+    # The reading at the end of this day is already the new meter's.
+    day: date
+    # What the old meter showed when it was removed.
+    old: Counters
+    # What the new meter showed when it was installed.
+    new: Counters
+
+
+@dataclass(frozen=True, kw_only=True)
 class AccountBill:
     """A bill and how it was worked out."""
 
@@ -231,13 +247,15 @@ class Account:
         contracts: Sequence[Contract],
         readings: Mapping[date, Counters],
         invoices: Sequence[Invoice] = (),
+        meter_changes: Sequence[MeterChange] = (),
         large_family: bool = False,
         market: Market | None = None,
     ) -> None:
         """Set up the account.
 
         Readings are the meter's counters at the end of each day. The counters on
-        an invoice take precedence, as those are the ones that were billed.
+        an invoice take precedence, as those are the ones that were billed. Both
+        are what the meter in use on that day showed.
 
         Bills with an indexed tariff need the market, and are left out while its
         prices for those days aren't known.
@@ -246,12 +264,19 @@ class Account:
         self._contracts = sorted(contracts, key=lambda contract: contract.start)
         self._invoices = sorted(invoices, key=lambda invoice: invoice.start)
         self._large_family = large_family
-        self._measured = dict(readings)
-        self._billed = {
+        billed = {
             invoice.end: invoice.counters
             for invoice in self._invoices
             if invoice.counters is not None
         }
+        _validate_meters(readings, billed, meter_changes)
+        self._measured, self._billed = (
+            {
+                day: _on_first_meter(day, shown, meter_changes)
+                for day, shown in counters.items()
+            }
+            for counters in (readings, billed)
+        )
         self._validate()
         self._readings = self._reconcile()
         self._reading_days = sorted(self._readings)
@@ -280,11 +305,6 @@ class Account:
                     "An invoice must belong to a single contract",
                     invoice.start,
                 )
-        readings = [*self._measured.values(), *self._billed.values()]
-        if len({frozenset(counters) for counters in readings}) > 1:
-            raise AccountError(
-                Problem.READINGS_DIFFER, "All readings must have the same counters"
-            )
         for counters, tolerance in (
             (self._measured, READING_TOLERANCE),
             (self._billed, MAX_ESTIMATE_ERROR),
@@ -686,7 +706,10 @@ class Account:
         return average.price if average else None
 
     def counters_on(self, day: date) -> Counters:
-        """Return the counters at the end of a day, spreading usage if needed."""
+        """Return the counters at the end of a day, spreading usage if needed.
+
+        They go on from the first meter's, even if it was replaced.
+        """
         if day in self._readings:
             return self._readings[day]
         index = bisect_left(self._reading_days, day)
@@ -703,6 +726,75 @@ class Account:
 def _days(first: date, last: date) -> list[date]:
     """Return the days from one to another, both included."""
     return [first + ONE_DAY * n for n in range((last - first).days + 1)]
+
+
+def _on_first_meter(
+    day: date, counters: Counters, changes: Iterable[MeterChange]
+) -> Counters:
+    """Return what the first meter would show if it had never been replaced."""
+    for change in changes:
+        if change.day <= day:
+            counters = {
+                period: kwh + change.old[period] - change.new[period]
+                for period, kwh in counters.items()
+            }
+    return counters
+
+
+def follows(
+    older_day: date,
+    older: Counters,
+    newer_day: date,
+    newer: Counters,
+    changes: Iterable[MeterChange] = (),
+) -> bool:
+    """Return whether one reading can come after another."""
+    if older.keys() != newer.keys():
+        return False
+    changes = list(changes)
+    older = _on_first_meter(older_day, older, changes)
+    newer = _on_first_meter(newer_day, newer, changes)
+    most = MAX_DAILY_KWH * ((newer_day - older_day).days + 1)
+    return all(
+        -READING_TOLERANCE <= newer[period] - older[period] <= most for period in older
+    )
+
+
+def _validate_meters(
+    readings: Mapping[date, Counters],
+    billed: Mapping[date, Counters],
+    changes: Sequence[MeterChange],
+) -> None:
+    """Reject meters whose counters don't go with the readings."""
+    shown = [*readings.values(), *billed.values()]
+    shown += [counters for change in changes for counters in (change.old, change.new)]
+    if len({frozenset(counters) for counters in shown}) > 1:
+        raise AccountError(
+            Problem.READINGS_DIFFER, "All readings must have the same counters"
+        )
+    for change, following in pairwise(sorted(changes, key=lambda change: change.day)):
+        if change.day == following.day:
+            raise AccountError(
+                Problem.METER_CHANGES_SAME_DAY,
+                "A meter can only be replaced once a day",
+                change.day,
+            )
+    for change in changes:
+        before = max((day for day in readings if day < change.day), default=None)
+        after = min((day for day in readings if day >= change.day), default=None)
+        removed = change.day - ONE_DAY
+        if (
+            before is not None
+            and not follows(before, readings[before], removed, change.old, changes)
+        ) or (
+            after is not None
+            and not follows(change.day, change.new, after, readings[after], changes)
+        ):
+            raise AccountError(
+                Problem.METER_COUNTERS,
+                f"The counters of the meter replaced on {change.day} don't fit",
+                change.day,
+            )
 
 
 def _went_down(older: Counters, newer: Counters, tolerance: Decimal) -> bool:

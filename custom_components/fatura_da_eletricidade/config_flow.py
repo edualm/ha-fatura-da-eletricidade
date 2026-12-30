@@ -53,6 +53,7 @@ from .const import (
     CONF_CLOSING_DAY,
     CONF_CONTRACT,
     CONF_CONTRACTED_KVA,
+    CONF_DAY,
     CONF_DGEG_MONTHS,
     CONF_DGEG_RULE,
     CONF_DISCOUNT_UNTIL,
@@ -83,6 +84,7 @@ from .const import (
     PRICINGS,
     SUBENTRY_CONTRACT,
     SUBENTRY_INVOICE,
+    SUBENTRY_METER_CHANGE,
     SUBENTRY_PRICES,
     SUPPLIER_FEES,
     SUPPLIERS,
@@ -90,6 +92,8 @@ from .const import (
     Schedule,
     counter_key,
     network_price_key,
+    new_counter_key,
+    old_counter_key,
     price_key,
 )
 from .coordinator import entry_records
@@ -304,6 +308,22 @@ def _invoice_schema(meter: str, *, starting_point: bool) -> vol.Schema:
     return vol.Schema(fields)
 
 
+def _meter_change_schema(meter: str) -> vol.Schema:
+    """Return the screen for a new meter. Most start from zero."""
+    fields: dict[vol.Marker, Any] = {vol.Required(CONF_DAY): DateSelector()}
+    fields |= {
+        vol.Required(old_counter_key(period)): _number(UnitOfEnergy.KILO_WATT_HOUR)
+        for period in PERIODS[meter]
+    }
+    fields |= {
+        vol.Required(new_counter_key(period), default=0): _number(
+            UnitOfEnergy.KILO_WATT_HOUR
+        )
+        for period in PERIODS[meter]
+    }
+    return vol.Schema(fields)
+
+
 def _invoice_errors(meter: str, data: Input) -> dict[str, str]:
     """Return what is wrong with an invoice on its own."""
     given = [counter_key(period) in data for period in PERIODS[meter]]
@@ -436,6 +456,7 @@ class FaturaConfigFlow(ContractScreens, ConfigFlow, domain=DOMAIN):
             SUBENTRY_CONTRACT: ContractFlow,
             SUBENTRY_PRICES: PricesFlow,
             SUBENTRY_INVOICE: InvoiceFlow,
+            SUBENTRY_METER_CHANGE: MeterChangeFlow,
         }
 
     @property
@@ -663,7 +684,7 @@ class FaturaConfigFlow(ContractScreens, ConfigFlow, domain=DOMAIN):
 
 
 class RecordFlow(ConfigSubentryFlow):
-    """Add or edit a contract, a set of prices or an invoice."""
+    """Add or edit a contract, a set of prices, an invoice or a new meter."""
 
     def __init__(self) -> None:
         """Pick an ID to check new data with before it is saved."""
@@ -706,7 +727,9 @@ class RecordFlow(ConfigSubentryFlow):
             return {}
         return entry.runtime_data.readings
 
-    def _errors(self, data: Input) -> dict[str, str]:
+    def _errors(
+        self, data: Input, readings: Mapping[date, Counters] | None = None
+    ) -> dict[str, str]:
         """Return the problem the new data causes, if any.
 
         A problem that was already there doesn't count, or it couldn't be fixed
@@ -714,7 +737,9 @@ class RecordFlow(ConfigSubentryFlow):
         """
         entry = self._get_entry()
         record = Record(record_id=self._record_id, kind=self._subentry_type, data=data)
-        problem = _problem(entry.data, [*self._others, record], self._readings)
+        if readings is None:
+            readings = self._readings
+        problem = _problem(entry.data, [*self._others, record], readings)
         if problem is None or problem is _problem(
             entry.data, entry_records(entry), self._readings
         ):
@@ -889,4 +914,63 @@ class InvoiceFlow(RecordFlow):
         return {
             CONF_START: figures.last.start.isoformat(),
             CONF_END: figures.last.end.isoformat(),
+        }
+
+
+class MeterChangeFlow(RecordFlow):
+    """Say that the meter was replaced, or correct what was said."""
+
+    async def async_step_user(
+        self, user_input: Input | None = None
+    ) -> SubentryFlowResult:
+        """Add a new meter."""
+        return await self.async_step_meter_change()
+
+    async def async_step_reconfigure(
+        self, user_input: Input | None = None
+    ) -> SubentryFlowResult:
+        """Edit a new meter."""
+        return await self.async_step_meter_change()
+
+    async def async_step_meter_change(
+        self, user_input: Input | None = None
+    ) -> SubentryFlowResult:
+        """Ask what both meters showed when they were swapped."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if date.fromisoformat(user_input[CONF_DAY]) > dt_util.now().date():
+                errors[CONF_DAY] = "meter_change_in_future"
+            else:
+                errors = self._errors(user_input, self._readings_now())
+            if not errors:
+                return self._save(user_input[CONF_DAY], user_input)
+        return self.async_show_form(
+            step_id="meter_change",
+            data_schema=self.add_suggested_values_to_schema(
+                _meter_change_schema(self._meter),
+                user_input or self._editing or self._last_reading(),
+            ),
+            errors=errors,
+        )
+
+    def _readings_now(self) -> dict[date, Counters]:
+        """Return the readings with what the meter shows now as today's.
+
+        It may have been ignored until now for being lower than the old meter's.
+        """
+        today = dt_util.now().date()
+        readings = {day: kwh for day, kwh in self._readings.items() if day != today}
+        if now := read_counters(self.hass, self._get_entry().data[CONF_SENSORS]):
+            readings[today] = now
+        return readings
+
+    def _last_reading(self) -> Mapping[str, Any]:
+        """Suggest the last reading that made sense, which was the old meter's."""
+        if not (readings := self._readings):
+            return {}
+        last = max(readings)
+        day = min(last + ONE_DAY, dt_util.now().date())
+        return {CONF_DAY: day.isoformat()} | {
+            old_counter_key(period): float(kwh)
+            for period, kwh in readings[last].items()
         }

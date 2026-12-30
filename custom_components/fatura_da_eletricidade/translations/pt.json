@@ -46,6 +46,7 @@
         },
         "data_description": {
           "supplier": "Escolha um ou escreva o nome.",
+          "start": "Primeiro dia com este comercializador, mesmo que tenha sido há anos. Não é o início da fatura atual.",
           "pricing": "As tarifas indexadas seguem o mercado OMIE. A ficha normalizada do comercializador diz de que tipo é, e tem os valores para o ecrã seguinte.",
           "closing_day": "Dia do mês em que os períodos de faturação costumam acabar. Por exemplo, 29 se as faturas vão do dia 30 ao dia 29. Use 31 para meses de calendário."
         }
@@ -178,6 +179,7 @@
           },
           "data_description": {
             "supplier": "Escolha um ou escreva o nome.",
+            "start": "Primeiro dia com este comercializador, mesmo que tenha sido há anos. Não é o início da fatura atual.",
             "pricing": "As tarifas indexadas seguem o mercado OMIE. A ficha normalizada do comercializador diz de que tipo é, e tem os valores para o ecrã seguinte.",
             "closing_day": "Dia do mês em que os períodos de faturação costumam acabar. Por exemplo, 29 se as faturas vão do dia 30 ao dia 29. Use 31 para meses de calendário."
           }
@@ -356,6 +358,43 @@
         "invoice_counters": "Estas contagens estão longe do que o contador mostrava nesses dias. Verifique se não estão trocadas ou se não falta um algarismo.",
         "counters_went_down": "As contagens do contador diminuíram. Têm de ser totais acumulados.",
         "readings_differ": "As contagens não correspondem às que já estão guardadas."
+      }
+    },
+    "meter_change": {
+      "entry_type": "Contador novo",
+      "initiate_flow": {
+        "user": "Substituir contador",
+        "reconfigure": "Editar contador novo"
+      },
+      "step": {
+        "meter_change": {
+          "title": "Contador novo",
+          "description": "Use isto se o contador foi substituído por outro do mesmo tipo. A folha deixada pelo técnico tem as contagens. Se não a tiver, mantenha os valores sugeridos, que são os últimos recebidos do contador antigo.",
+          "data": {
+            "day": "Dia da substituição",
+            "old_counter_simples": "Contador antigo, última contagem: Total",
+            "old_counter_vazio": "Contador antigo, última contagem: Vazio",
+            "old_counter_fora_de_vazio": "Contador antigo, última contagem: Fora de Vazio",
+            "old_counter_ponta": "Contador antigo, última contagem: Ponta",
+            "old_counter_cheias": "Contador antigo, última contagem: Cheias",
+            "new_counter_simples": "Contador novo, primeira contagem: Total",
+            "new_counter_vazio": "Contador novo, primeira contagem: Vazio",
+            "new_counter_fora_de_vazio": "Contador novo, primeira contagem: Fora de Vazio",
+            "new_counter_ponta": "Contador novo, primeira contagem: Ponta",
+            "new_counter_cheias": "Contador novo, primeira contagem: Cheias"
+          },
+          "data_description": {
+            "day": "Se o contador novo tiver outros sensores, escolha-os primeiro com **Reconfigurar** no menu da integração."
+          }
+        }
+      },
+      "error": {
+        "meter_change_in_future": "O dia não pode ser no futuro.",
+        "meter_changes_same_day": "Já há uma substituição do contador neste dia.",
+        "meter_counters": "Estas contagens não encaixam nas leituras à volta desse dia. Verifique o dia, e se as contagens não estão trocadas ou se não falta um algarismo.",
+        "invoice_counters": "Estas contagens estão longe do que o contador mostrava nesses dias. Verifique se não estão trocadas ou se não falta um algarismo.",
+        "readings_differ": "As contagens não correspondem às que já estão guardadas.",
+        "counters_went_down": "Com este dia e estas contagens, as leituras diminuiriam. Verifique-os."
       }
     }
   },
@@ -555,11 +594,11 @@
     },
     "meter_went_back": {
       "title": "{name}: o contador andou para trás",
-      "description": "O contador mostra agora menos do que a última leitura guardada, ou muito mais do que é possível gastar num dia, por isso a leitura de hoje foi ignorada. Se isto não se resolver amanhã, verifique os sensores escolhidos para o contador."
+      "description": "O contador mostra agora menos do que a última leitura guardada, ou muito mais do que é possível gastar num dia, por isso a leitura de hoje foi ignorada. Se o contador foi substituído, use **Substituir contador** na página da integração. Caso contrário, se isto não se resolver amanhã, verifique os sensores escolhidos para o contador."
     },
     "counters_went_down": {
       "title": "{name}: as contagens diminuíram",
-      "description": "A leitura de {day} é inferior à anterior, por isso as faturas ficariam erradas. Ficam indisponíveis até isto ser corrigido."
+      "description": "A leitura de {day} é inferior à anterior, por isso as faturas ficariam erradas. Ficam indisponíveis até isto ser corrigido. Se o contador foi substituído, use **Substituir contador** na página da integração."
     },
     "invoice_counters": {
       "title": "{name}: verifique as contagens de uma fatura",
@@ -572,6 +611,14 @@
     "invoices_overlap": {
       "title": "{name}: duas faturas sobrepõem-se",
       "description": "A fatura que acaba em {day} sobrepõe-se à seguinte. Edite uma delas na página da integração."
+    },
+    "meter_counters": {
+      "title": "{name}: verifique as contagens do contador novo",
+      "description": "As contagens do contador substituído em {day} não encaixam nas leituras à volta desse dia. Edite o contador novo na página da integração."
+    },
+    "meter_changes_same_day": {
+      "title": "{name}: o contador foi substituído duas vezes no mesmo dia",
+      "description": "Há dois contadores novos em {day}. Edite ou apague um deles na página da integração."
     },
     "contracts_same_day": {
       "title": "{name}: dois contratos começam no mesmo dia",

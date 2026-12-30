@@ -12,6 +12,7 @@ DOMAIN = "fatura_da_eletricidade"
 SUBENTRY_CONTRACT = "contract"
 SUBENTRY_PRICES = "prices"
 SUBENTRY_INVOICE = "invoice"
+SUBENTRY_METER_CHANGE = "meter_change"
 
 CONF_METER = "meter"
 CONF_SENSORS = "sensors"
@@ -44,6 +45,8 @@ CONF_END = "end"
 CONF_TOTAL = "total"
 CONF_CAV_MONTHS = "cav_months"
 CONF_DGEG_MONTHS = "dgeg_months"
+
+CONF_DAY = "day"
 
 
 class Schedule(StrEnum):
@@ -119,6 +122,16 @@ SUPPLIERS = (
 def counter_key(period: Period) -> str:
     """Return the form field for a counter."""
     return f"counter_{period}"
+
+
+def old_counter_key(period: Period) -> str:
+    """Return the form field for what a meter showed when it was removed."""
+    return f"old_counter_{period}"
+
+
+def new_counter_key(period: Period) -> str:
+    """Return the form field for what a meter showed when it was installed."""
+    return f"new_counter_{period}"
 
 
 def network_price_key(period: Period) -> str:

@@ -60,6 +60,7 @@ async def test_setup_and_every_button(
         ("contract", "contract"),
         ("prices", "dates"),
         ("invoice", "invoice"),
+        ("meter_change", "meter_change"),
     ):
         result = await post("subentries/flow", {"handler": [entry.entry_id, kind]})
         assert (result["type"], result["step_id"]) == ("form", step)
