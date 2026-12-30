@@ -30,6 +30,7 @@ from .billing import (
     Segment,
     Terms,
     calculate_bill,
+    power_price,
     reduced_vat_kwh,
     tax_rules_on,
 )
@@ -446,14 +447,7 @@ class Account:
         With an index it is the price of this quarter hour, or the average since
         the bill started.
         """
-        contract = next(
-            (
-                contract
-                for contract, end in self._contract_periods()
-                if contract.start <= day and (end is None or day <= end)
-            ),
-            None,
-        )
+        contract = self._contract_on(day)
         if contract is None or day < TAX_RULES[0].valid_from:
             return None
         terms, rules = contract.terms_on(day), tax_rules_on(day)
@@ -484,6 +478,18 @@ class Account:
             PRICE_STEP
         )
 
+    def power_price(self, day: date) -> Decimal | None:
+        """Return what contracted power costs on a day, with VAT and discounts.
+
+        It only depends on the contract, so it is known without any readings.
+        """
+        contract = self._contract_on(day)
+        if contract is None or day < TAX_RULES[0].valid_from:
+            return None
+        return power_price(contract.terms_on(day), tax_rules_on(day)).quantize(
+            PRICE_STEP
+        )
+
     def _covered_periods(
         self,
     ) -> list[tuple[Contract, date, date, Invoice | None]]:
@@ -500,6 +506,13 @@ class Account:
             for period in self._billing_periods(self._reading_days[-1])
             if period[1] >= first
         ]
+
+    def _contract_on(self, day: date) -> Contract | None:
+        """Return the contract in force on a day."""
+        for contract, end in self._contract_periods():
+            if contract.start <= day and (end is None or day <= end):
+                return contract
+        return None
 
     def _contract_periods(self) -> Iterator[tuple[Contract, date | None]]:
         """Yield each contract with its last day, if it has ended."""

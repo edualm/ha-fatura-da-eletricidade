@@ -17,7 +17,7 @@ from custom_components.fatura_da_eletricidade.account import (
 from custom_components.fatura_da_eletricidade.billing import LineKind, Period
 
 from .test_account import EDP, contract, simple, tri, usage
-from .test_invoices import EDP_2025, EDP_2026
+from .test_invoices import EDP_2025, EDP_2026, GALP_2025
 
 ONE_DAY = timedelta(days=1)
 START = date(2026, 11, 30)
@@ -170,6 +170,46 @@ def test_energy_price_is_unknown_without_a_bill() -> None:
     high = replace(EDP_2026, contracted_kva=D("10.35"), energy_discount=D(0))
     account = Account(contracts=[contract(START, high)], readings={})
     assert account.energy_price(Period.SIMPLES, START) == D("0.20676")
+
+
+def test_power_price_follows_the_contract() -> None:
+    """It needs no readings, and changes with the terms and the discounts."""
+    changing = replace(
+        contract(START),
+        terms=[
+            DatedTerms(
+                valid_from=START, terms=EDP_2026, discount_until=date(2026, 12, 9)
+            ),
+            DatedTerms(valid_from=date(2026, 12, 20), terms=EDP_2025),
+        ],
+    )
+    switched = contract(date(2027, 1, 1), GALP_2025)
+    account = Account(contracts=[changing, switched], readings={})
+    assert account.power_price(START - ONE_DAY) is None
+    # 0.5203 less 20%, plus 23% VAT.
+    assert account.power_price(START) == D("0.51198")
+    assert account.power_price(date(2026, 12, 9)) == D("0.51198")
+    assert account.power_price(date(2026, 12, 10)) == D("0.63997")
+    assert account.power_price(date(2026, 12, 31)) == D("0.53795")
+    assert account.power_price(date(2027, 1, 1)) == D("0.53874")
+
+
+@pytest.mark.parametrize(
+    ("discount", "expected"),
+    # The network part costs 0.20 x 1.06 until the discount leaves less than that.
+    [("0", "0.33500"), ("0.2", "0.26120"), ("0.5", "0.15900")],
+)
+def test_low_power_price_pays_less_vat(discount: str, expected: str) -> None:
+    """Up to 3.45 kVA the network part of the price pays 6% VAT."""
+    terms = replace(
+        EDP_2026,
+        contracted_kva=D("3.45"),
+        power_per_day=D("0.30"),
+        network_power_per_day=D("0.20"),
+        power_discount=D(discount),
+    )
+    account = Account(contracts=[contract(START, terms)], readings={})
+    assert account.power_price(START) == D(expected)
 
 
 def test_invoice_ahead_of_the_meter() -> None:

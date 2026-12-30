@@ -572,6 +572,9 @@
       },
       "energy_price_cheias": {
         "name": "Energy price Cheias"
+      },
+      "power_price": {
+        "name": "Contracted power price"
       }
     }
   },

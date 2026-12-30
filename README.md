@@ -18,6 +18,7 @@ month, each day is charged at the right price.
 - **Last bill:** and how close it was to the real invoice
 - **This month:** the cost since the 1st
 - **Energy price:** what one more kWh costs you now, for the Energy dashboard
+- **Contracted power price:** what each day costs before you use any energy
 
 It works with single, bi-hourly and tri-hourly rates, and with fixed or
 [indexed tariffs](docs/indexed-tariffs.md), from any supplier in mainland Portugal.

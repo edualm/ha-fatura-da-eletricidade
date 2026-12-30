@@ -14,7 +14,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import UnitOfEnergy
+from homeassistant.const import UnitOfEnergy, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -78,6 +78,7 @@ async def async_setup_entry(
                 EnergyPriceSensor(coordinator, Period(period))
                 for period in entry.data[CONF_SENSORS]
             ),
+            PowerPriceSensor(coordinator),
         ]
     )
 
@@ -169,12 +170,17 @@ class CostSensor(FaturaSensor):
         return attributes
 
 
-class EnergyPriceSensor(FaturaSensor):
+class PriceSensor(FaturaSensor):
+    """A price that applies now, including VAT and discounts."""
+
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 4
+
+
+class EnergyPriceSensor(PriceSensor):
     """What one more kWh costs now, for the Energy dashboard."""
 
     _attr_native_unit_of_measurement = f"{EURO}/{UnitOfEnergy.KILO_WATT_HOUR}"
-    _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_suggested_display_precision = 4
 
     def __init__(self, coordinator: FaturaCoordinator, period: Period) -> None:
         """Set up the sensor."""
@@ -186,3 +192,19 @@ class EnergyPriceSensor(FaturaSensor):
     def native_value(self) -> Decimal | None:
         """Return the price including VAT."""
         return self.coordinator.data.prices[self._period]
+
+
+class PowerPriceSensor(PriceSensor):
+    """What a day of contracted power costs."""
+
+    _attr_native_unit_of_measurement = f"{EURO}/{UnitOfTime.DAYS}"
+    _attr_translation_key = "power_price"
+
+    def __init__(self, coordinator: FaturaCoordinator) -> None:
+        """Set up the sensor."""
+        super().__init__(coordinator, "power_price")
+
+    @property
+    def native_value(self) -> Decimal | None:
+        """Return the price including VAT."""
+        return self.coordinator.data.power_price

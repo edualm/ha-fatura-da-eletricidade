@@ -220,6 +220,17 @@ def reduced_vat_kwh(
     return _round(limit, ONE) if whole_kwh else limit
 
 
+def power_price(terms: Terms, rules: TaxRules) -> Decimal:
+    """Return what a day of contracted power costs, with VAT and discounts."""
+    net = terms.power_per_day * (1 - terms.power_discount)
+    network = _reduced_vat_power(terms, rules)
+    # Discounts come out of the supplier's part, as the network part is regulated.
+    reduced = ZERO if network is None else min(network, net)
+    return reduced * (1 + rules.vat_reduced) + (net - reduced) * (
+        1 + rules.vat_standard
+    )
+
+
 def calculate_bill(
     segments: Sequence[Segment],
     *,
@@ -288,6 +299,18 @@ def _energy_lines(
     return lines
 
 
+def _reduced_vat_power(terms: Terms, rules: TaxRules) -> Decimal | None:
+    """Return the part of the daily power price that pays reduced VAT, if any."""
+    if terms.contracted_kva > rules.reduced_network_power_max_kva:
+        return None
+    if terms.network_power_per_day is None:
+        raise ValueError(
+            "The network access price is needed up to "
+            f"{rules.reduced_network_power_max_kva} kVA"
+        )
+    return terms.network_power_per_day
+
+
 def _power_lines(segment: Segment, rules: TaxRules) -> list[Line]:
     """Charge contracted power, splitting out the network part when VAT differs."""
     terms = segment.terms
@@ -305,18 +328,14 @@ def _power_lines(segment: Segment, rules: TaxRules) -> list[Line]:
             vat_rate=vat_rate,
         )
 
-    if terms.contracted_kva > rules.reduced_network_power_max_kva:
+    network_price = _reduced_vat_power(terms, rules)
+    if network_price is None:
         return [line(terms.power_per_day, net, rules.vat_standard)]
-    if terms.network_power_per_day is None:
-        raise ValueError(
-            "The network access price is needed up to "
-            f"{rules.reduced_network_power_max_kva} kVA"
-        )
     # Discounts come out of the supplier's part, as the network part is regulated.
-    network = min(_net(days, terms.network_power_per_day), net)
-    supplier_price = terms.power_per_day - terms.network_power_per_day
+    network = min(_net(days, network_price), net)
+    supplier_price = terms.power_per_day - network_price
     return [
-        line(terms.network_power_per_day, network, rules.vat_reduced),
+        line(network_price, network, rules.vat_reduced),
         line(supplier_price, net - network, rules.vat_standard),
     ]
 

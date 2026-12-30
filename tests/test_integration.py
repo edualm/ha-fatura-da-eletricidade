@@ -374,6 +374,10 @@ async def test_from_now(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> 
         assert sensor(hass, key).state == "unknown"
     # An unknown price must not be mistaken for free energy.
     assert sensor(hass, "energy_price_vazio").state == "unknown"
+    # The contract is enough to know this one.
+    power = sensor(hass, "power_price")
+    assert power.state == "0.51198"
+    assert power.attributes["unit_of_measurement"] == "EUR/d"
 
     day = TODAY
     while day < date(2026, 12, 30):
@@ -729,6 +733,8 @@ async def test_low_power_asks_for_the_network_price(hass: HomeAssistant) -> None
         for period in ("vazio", "ponta", "cheias")
     ]
     assert prices[0] < prices[1] == prices[2]
+    # 0.20 with 6% VAT and 0.10 with 23%.
+    assert float(sensor(hass, "power_price").state) == 0.335
 
 
 async def test_invoice_corrects_and_compares(hass: HomeAssistant) -> None:

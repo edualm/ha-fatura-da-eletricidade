@@ -572,6 +572,9 @@
       },
       "energy_price_cheias": {
         "name": "Preço da energia Cheias"
+      },
+      "power_price": {
+        "name": "Preço da potência contratada"
       }
     }
   },

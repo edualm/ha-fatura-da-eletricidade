@@ -70,6 +70,7 @@ class Figures:
     last: AccountBill | None
     month: MonthCost | None
     prices: Mapping[Period, Decimal | None]
+    power_price: Decimal | None
 
 
 def entry_records(entry: ConfigEntry) -> list[Record]:
@@ -324,6 +325,7 @@ class FaturaCoordinator(DataUpdateCoordinator[Figures]):
                 Period(period): account.energy_price(Period(period), today)
                 for period in self._sensors
             },
+            power_price=account.power_price(today),
         )
 
     @callback
