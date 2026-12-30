@@ -1,6 +1,7 @@
 {
   "domain": "fatura_da_eletricidade",
   "name": "Fatura da Eletricidade",
+  "after_dependencies": ["omie"],
   "codeowners": ["@edualm"],
   "config_flow": true,
   "dependencies": ["recorder"],

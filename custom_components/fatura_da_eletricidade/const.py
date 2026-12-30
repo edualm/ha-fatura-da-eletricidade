@@ -5,7 +5,7 @@ from __future__ import annotations
 from enum import StrEnum
 
 from .account import FeeRule
-from .billing import Period
+from .billing import IndexKind, Period
 
 DOMAIN = "fatura_da_eletricidade"
 
@@ -30,6 +30,10 @@ CONF_CONTRACT = "contract"
 CONF_VALID_FROM = "valid_from"
 CONF_CONTRACTED_KVA = "contracted_kva"
 CONF_TARIFF = "tariff"
+CONF_PRICING = "pricing"
+CONF_INDEX_MARGIN = "index_margin"
+CONF_INDEX_LOSSES = "index_losses"
+CONF_INDEX_OTHER_COSTS = "index_other_costs"
 CONF_POWER_PER_DAY = "power_per_day"
 CONF_NETWORK_POWER_PER_DAY = "network_power_per_day"
 CONF_ENERGY_DISCOUNT = "energy_discount"
@@ -61,6 +65,8 @@ TARIFFS: dict[str, tuple[Schedule, ...]] = {
     Schedule.BI_HORARIO: (Schedule.SIMPLES, Schedule.BI_HORARIO),
     Schedule.TRI_HORARIO: tuple(Schedule),
 }
+PRICING_FIXED = "fixed"
+PRICINGS = (PRICING_FIXED, *(kind.value for kind in IndexKind))
 # Contracted power that can be ordered at normal low voltage.
 CONTRACTED_KVA = (
     "1.15",
@@ -113,6 +119,11 @@ SUPPLIERS = (
 def counter_key(period: Period) -> str:
     """Return the form field for a counter."""
     return f"counter_{period}"
+
+
+def network_price_key(period: Period) -> str:
+    """Return the form field for a period's network access price."""
+    return f"network_price_{period}"
 
 
 def price_key(period: Period) -> str:

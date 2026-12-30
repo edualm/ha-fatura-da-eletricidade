@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
+from itertools import pairwise
 from typing import TypedDict
 
 from homeassistant.components.recorder.statistics import statistics_during_period
@@ -24,6 +25,7 @@ from homeassistant.util.unit_conversion import EnergyConverter
 from .account import KWH_STEP, ONE_DAY, READING_TOLERANCE, Counters
 from .billing import Period
 from .const import DOMAIN
+from .market import QUARTER_SECONDS, quarter_of
 
 STORAGE_VERSION = 1
 # More than the highest normal low voltage power can use in a day.
@@ -136,6 +138,63 @@ async def async_read_history(
         for day, counters in sorted(history.items())
         if len(counters) == len(sensors)
     }
+
+
+async def async_read_quarters(
+    hass: HomeAssistant, sensors: Mapping[str, str], first: date, last: date
+) -> dict[date, dict[Period, list[float]]]:
+    """Return the kWh used in each quarter hour of some days.
+
+    The recorder keeps every 5 minutes for some days, and every hour for good.
+    Usage between two known values is taken as even.
+    """
+    start = dt_util.start_of_local_day(first)
+    end = dt_util.start_of_local_day(last + ONE_DAY)
+    known: dict[Period, dict[int, float]] = {Period(period): {} for period in sensors}
+    for resolution in ("hour", "5minute"):
+        statistics = await get_instance(hass).async_add_executor_job(
+            statistics_during_period,
+            hass,
+            start - timedelta(hours=1),
+            end,
+            set(sensors.values()),
+            resolution,
+            {EnergyConverter.UNIT_CLASS: UnitOfEnergy.KILO_WATT_HOUR},
+            {"state"},
+        )
+        for period, entity_id in sensors.items():
+            for row in statistics.get(entity_id, []):
+                quarter, seconds = divmod(int(row["end"]), QUARTER_SECONDS)
+                if not seconds and (value := row.get("state")) is not None:
+                    known[Period(period)][quarter] = value
+    used = {period: _spread(counters) for period, counters in known.items()}
+
+    days: dict[date, dict[Period, list[float]]] = {}
+    for number in range((last - first).days + 1):
+        day = first + ONE_DAY * number
+        quarters = range(
+            quarter_of(dt_util.start_of_local_day(day)),
+            quarter_of(dt_util.start_of_local_day(day + ONE_DAY)),
+        )
+        if all(any(q in kwh for q in quarters) for kwh in used.values()):
+            days[day] = {
+                period: [round(kwh.get(q, 0), 4) for q in quarters]
+                for period, kwh in used.items()
+            }
+    return days
+
+
+def _spread(counters: Mapping[int, float]) -> dict[int, float]:
+    """Return the usage in each quarter hour between known counters."""
+    used = {}
+    for older, newer in pairwise(sorted(counters)):
+        kwh = counters[newer] - counters[older]
+        if not 0 <= kwh <= MAX_DAILY_KWH:
+            # A momentary wrong value or a new meter.
+            kwh = 0
+        for quarter in range(older, newer):
+            used[quarter] = kwh / (newer - older)
+    return used
 
 
 def follows(older_day: date, older: Counters, newer_day: date, newer: Counters) -> bool:

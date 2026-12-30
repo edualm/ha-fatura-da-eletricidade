@@ -41,10 +41,12 @@
           "start": "Data de início",
           "contracted_kva": "Potência contratada",
           "tariff": "Tarifa",
+          "pricing": "Preço da energia",
           "closing_day": "Dia habitual de fecho"
         },
         "data_description": {
           "supplier": "Escolha um ou escreva o nome.",
+          "pricing": "As tarifas indexadas seguem o mercado OMIE. A ficha normalizada do comercializador diz de que tipo é, e tem os valores para o ecrã seguinte.",
           "closing_day": "Dia do mês em que os períodos de faturação costumam acabar. Por exemplo, 29 se as faturas vão do dia 30 ao dia 29. Use 31 para meses de calendário."
         }
       },
@@ -57,6 +59,14 @@
           "price_fora_de_vazio": "Preço da energia em Fora de Vazio",
           "price_ponta": "Preço da energia em Ponta",
           "price_cheias": "Preço da energia em Cheias",
+          "network_price_simples": "Preço de acesso às redes",
+          "network_price_vazio": "Preço de acesso às redes em Vazio",
+          "network_price_fora_de_vazio": "Preço de acesso às redes em Fora de Vazio",
+          "network_price_ponta": "Preço de acesso às redes em Ponta",
+          "network_price_cheias": "Preço de acesso às redes em Cheias",
+          "index_margin": "Margem somada ao OMIE",
+          "index_losses": "Perdas",
+          "index_other_costs": "Outros custos",
           "power_per_day": "Preço da potência contratada",
           "network_power_per_day": "Parte do acesso às redes no preço da potência",
           "energy_discount": "Desconto na energia",
@@ -64,6 +74,14 @@
           "discount_until": "Último dia dos descontos"
         },
         "data_description": {
+          "network_price_simples": "Os comercializadores chamam-lhe TAR ou TEPA. É definido pela ERSE todos os anos.",
+          "network_price_vazio": "Os comercializadores chamam-lhe TAR ou TEPA. É definido pela ERSE todos os anos.",
+          "network_price_fora_de_vazio": "Os comercializadores chamam-lhe TAR ou TEPA. É definido pela ERSE todos os anos.",
+          "network_price_ponta": "Os comercializadores chamam-lhe TAR ou TEPA. É definido pela ERSE todos os anos.",
+          "network_price_cheias": "Os comercializadores chamam-lhe TAR ou TEPA. É definido pela ERSE todos os anos.",
+          "index_margin": "Só o que está dentro dos parênteses com o OMIE, antes das perdas. Por exemplo, \"k\" em (OMIE + k) x (1 + perdas).",
+          "index_losses": "Deixe vazio para seguir o perfil que a E-REDES publica para cada quarto de hora. Preencha se o comercializador usar uma percentagem fixa.",
+          "index_other_costs": "Tudo o que é somado por kWh depois das perdas, como custos de gestão, custos do sistema e tarifa social. Não inclui o imposto especial de consumo (IEC).",
           "network_power_per_day": "Até 3,45 kVA esta parte paga IVA a 6%, por isso tem de ser calculada à parte. Na fatura aparece como \"termo fixo de acesso às redes\".",
           "discount_until": "Deixe vazio se os descontos não acabarem."
         }
@@ -123,6 +141,8 @@
       "prices_same_day": "Já há outros preços a começar neste dia.",
       "closing_day": "O dia de fecho tem de estar entre 1 e 31.",
       "supplier_missing": "Introduza o comercializador.",
+      "average_needs_single_rate": "Os preços médios só são suportados com a tarifa simples.",
+      "omie_missing": "Adicione primeiro a integração OMIE no Home Assistant. É ela que fornece os preços do mercado.",
       "invoice_dates": "O último dia não pode ser anterior ao primeiro.",
       "invoice_in_future": "O último dia não pode ser no futuro.",
       "counters_incomplete": "Preencha todas as contagens ou nenhuma.",
@@ -153,10 +173,12 @@
             "start": "Data de início",
             "contracted_kva": "Potência contratada",
             "tariff": "Tarifa",
+            "pricing": "Preço da energia",
             "closing_day": "Dia habitual de fecho"
           },
           "data_description": {
             "supplier": "Escolha um ou escreva o nome.",
+            "pricing": "As tarifas indexadas seguem o mercado OMIE. A ficha normalizada do comercializador diz de que tipo é, e tem os valores para o ecrã seguinte.",
             "closing_day": "Dia do mês em que os períodos de faturação costumam acabar. Por exemplo, 29 se as faturas vão do dia 30 ao dia 29. Use 31 para meses de calendário."
           }
         },
@@ -169,6 +191,14 @@
             "price_fora_de_vazio": "Preço da energia em Fora de Vazio",
             "price_ponta": "Preço da energia em Ponta",
             "price_cheias": "Preço da energia em Cheias",
+            "network_price_simples": "Preço de acesso às redes",
+            "network_price_vazio": "Preço de acesso às redes em Vazio",
+            "network_price_fora_de_vazio": "Preço de acesso às redes em Fora de Vazio",
+            "network_price_ponta": "Preço de acesso às redes em Ponta",
+            "network_price_cheias": "Preço de acesso às redes em Cheias",
+            "index_margin": "Margem somada ao OMIE",
+            "index_losses": "Perdas",
+            "index_other_costs": "Outros custos",
             "power_per_day": "Preço da potência contratada",
             "network_power_per_day": "Parte do acesso às redes no preço da potência",
             "energy_discount": "Desconto na energia",
@@ -176,6 +206,14 @@
             "discount_until": "Último dia dos descontos"
           },
           "data_description": {
+            "network_price_simples": "Os comercializadores chamam-lhe TAR ou TEPA. É definido pela ERSE todos os anos.",
+            "network_price_vazio": "Os comercializadores chamam-lhe TAR ou TEPA. É definido pela ERSE todos os anos.",
+            "network_price_fora_de_vazio": "Os comercializadores chamam-lhe TAR ou TEPA. É definido pela ERSE todos os anos.",
+            "network_price_ponta": "Os comercializadores chamam-lhe TAR ou TEPA. É definido pela ERSE todos os anos.",
+            "network_price_cheias": "Os comercializadores chamam-lhe TAR ou TEPA. É definido pela ERSE todos os anos.",
+            "index_margin": "Só o que está dentro dos parênteses com o OMIE, antes das perdas. Por exemplo, \"k\" em (OMIE + k) x (1 + perdas).",
+            "index_losses": "Deixe vazio para seguir o perfil que a E-REDES publica para cada quarto de hora. Preencha se o comercializador usar uma percentagem fixa.",
+            "index_other_costs": "Tudo o que é somado por kWh depois das perdas, como custos de gestão, custos do sistema e tarifa social. Não inclui o imposto especial de consumo (IEC).",
             "network_power_per_day": "Até 3,45 kVA esta parte paga IVA a 6%, por isso tem de ser calculada à parte. Na fatura aparece como \"termo fixo de acesso às redes\".",
             "discount_until": "Deixe vazio se os descontos não acabarem."
           }
@@ -200,6 +238,8 @@
         "prices_same_day": "Já há outros preços a começar neste dia.",
         "closing_day": "O dia de fecho tem de estar entre 1 e 31.",
         "supplier_missing": "Introduza o comercializador.",
+        "average_needs_single_rate": "Os preços médios só são suportados com a tarifa simples.",
+        "omie_missing": "Adicione primeiro a integração OMIE no Home Assistant. É ela que fornece os preços do mercado.",
         "invoice_counters": "Estas contagens estão longe do que o contador mostrava nesses dias. Verifique se não estão trocadas ou se não falta um algarismo.",
         "readings_differ": "As contagens não correspondem às que já estão guardadas.",
         "counters_went_down": "As contagens do contador diminuíram. Têm de ser totais acumulados."
@@ -218,7 +258,11 @@
           "data": {
             "valid_from": "Data de início",
             "contracted_kva": "Potência contratada",
-            "tariff": "Tarifa"
+            "tariff": "Tarifa",
+            "pricing": "Preço da energia"
+          },
+          "data_description": {
+            "pricing": "As tarifas indexadas seguem o mercado OMIE. A ficha normalizada do comercializador diz de que tipo é, e tem os valores para o ecrã seguinte."
           }
         },
         "prices": {
@@ -230,6 +274,14 @@
             "price_fora_de_vazio": "Preço da energia em Fora de Vazio",
             "price_ponta": "Preço da energia em Ponta",
             "price_cheias": "Preço da energia em Cheias",
+            "network_price_simples": "Preço de acesso às redes",
+            "network_price_vazio": "Preço de acesso às redes em Vazio",
+            "network_price_fora_de_vazio": "Preço de acesso às redes em Fora de Vazio",
+            "network_price_ponta": "Preço de acesso às redes em Ponta",
+            "network_price_cheias": "Preço de acesso às redes em Cheias",
+            "index_margin": "Margem somada ao OMIE",
+            "index_losses": "Perdas",
+            "index_other_costs": "Outros custos",
             "power_per_day": "Preço da potência contratada",
             "network_power_per_day": "Parte do acesso às redes no preço da potência",
             "energy_discount": "Desconto na energia",
@@ -237,6 +289,14 @@
             "discount_until": "Último dia dos descontos"
           },
           "data_description": {
+            "network_price_simples": "Os comercializadores chamam-lhe TAR ou TEPA. É definido pela ERSE todos os anos.",
+            "network_price_vazio": "Os comercializadores chamam-lhe TAR ou TEPA. É definido pela ERSE todos os anos.",
+            "network_price_fora_de_vazio": "Os comercializadores chamam-lhe TAR ou TEPA. É definido pela ERSE todos os anos.",
+            "network_price_ponta": "Os comercializadores chamam-lhe TAR ou TEPA. É definido pela ERSE todos os anos.",
+            "network_price_cheias": "Os comercializadores chamam-lhe TAR ou TEPA. É definido pela ERSE todos os anos.",
+            "index_margin": "Só o que está dentro dos parênteses com o OMIE, antes das perdas. Por exemplo, \"k\" em (OMIE + k) x (1 + perdas).",
+            "index_losses": "Deixe vazio para seguir o perfil que a E-REDES publica para cada quarto de hora. Preencha se o comercializador usar uma percentagem fixa.",
+            "index_other_costs": "Tudo o que é somado por kWh depois das perdas, como custos de gestão, custos do sistema e tarifa social. Não inclui o imposto especial de consumo (IEC).",
             "network_power_per_day": "Até 3,45 kVA esta parte paga IVA a 6%, por isso tem de ser calculada à parte. Na fatura aparece como \"termo fixo de acesso às redes\".",
             "discount_until": "Deixe vazio se os descontos não acabarem."
           }
@@ -247,7 +307,9 @@
         "prices_on_contract_start": "O contrato começa neste dia. Edite antes os preços do contrato.",
         "prices_same_day": "Já há outros preços a começar neste dia.",
         "readings_differ": "As contagens não correspondem às que já estão guardadas.",
-        "counters_went_down": "As contagens do contador diminuíram. Têm de ser totais acumulados."
+        "counters_went_down": "As contagens do contador diminuíram. Têm de ser totais acumulados.",
+        "average_needs_single_rate": "Os preços médios só são suportados com a tarifa simples.",
+        "omie_missing": "Adicione primeiro a integração OMIE no Home Assistant. É ela que fornece os preços do mercado."
       }
     },
     "invoice": {
@@ -310,6 +372,13 @@
         "simples": "Simples",
         "bi_horario": "Bi-horária",
         "tri_horario": "Tri-horária"
+      }
+    },
+    "pricing": {
+      "options": {
+        "fixed": "Fixo",
+        "indexed_average": "Indexado à média do OMIE",
+        "indexed_quarter_hour": "Indexado ao OMIE de cada quarto de hora"
       }
     },
     "fee_rule": {
@@ -471,6 +540,18 @@
     "no_contract": {
       "title": "{name}: não há nenhum contrato",
       "description": "As faturas precisam de um contrato. Use **Mudar de comercializador** na página da integração para adicionar um."
+    },
+    "omie_missing": {
+      "title": "{name}: é precisa a integração OMIE",
+      "description": "A sua tarifa indexada precisa dos preços do mercado. Adicione a integração **OMIE**, ou veja porque não está a funcionar, em **Definições > Dispositivos e serviços**."
+    },
+    "prices_missing": {
+      "title": "{name}: faltam preços do mercado",
+      "description": "Ainda não há preços OMIE para {day}, por isso as faturas com esses dias não podem ser calculadas ou são menos exatas. São pedidos de novo a cada 15 minutos."
+    },
+    "losses_missing": {
+      "title": "{name}: não há perfis de perdas para estas datas",
+      "description": "Esta versão não tem o perfil de perdas da E-REDES para {day}. Atualize a integração, ou introduza uma percentagem fixa no contrato ou nos preços, na página da integração."
     },
     "meter_went_back": {
       "title": "{name}: o contador andou para trás",

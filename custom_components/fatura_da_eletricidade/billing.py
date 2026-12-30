@@ -73,11 +73,32 @@ TAX_RULES = (
 )
 
 
+class IndexKind(StrEnum):
+    """How an indexed tariff uses the market's prices."""
+
+    # The plain average over the days billed.
+    AVERAGE = "indexed_average"
+    # The price of each quarter hour, for what was used during it.
+    QUARTER_HOUR = "indexed_quarter_hour"
+
+
+@dataclass(frozen=True, kw_only=True)
+class Index:
+    """The part of an energy price that follows the OMIE market."""
+
+    kind: IndexKind
+    # Added to the market's price before losses, in EUR/kWh.
+    margin: Decimal = ZERO
+    # Share of the energy lost in the grid. Empty follows E-REDES' profile.
+    losses: Decimal | None = None
+
+
 @dataclass(frozen=True, kw_only=True)
 class Terms:
     """Contract terms, with prices before VAT and before discounts."""
 
     contracted_kva: Decimal
+    # With an index, only what is added to the market's part.
     energy_per_kwh: Mapping[Period, Decimal]
     power_per_day: Decimal
     energy_discount: Decimal = ZERO
@@ -85,6 +106,7 @@ class Terms:
     # The regulated network access part of power_per_day. Only needed when the
     # contracted power is low enough for that part to pay reduced VAT.
     network_power_per_day: Decimal | None = None
+    index: Index | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -215,6 +237,8 @@ def calculate_bill(
     for previous, current in pairwise(segments):
         if current.start != previous.end + timedelta(days=1):
             raise ValueError("Segments must be consecutive")
+    if any(segment.terms.index is not None for segment in segments):
+        raise ValueError("Indexed prices must be worked out first")
 
     lines: list[Line] = []
     for segment in segments:

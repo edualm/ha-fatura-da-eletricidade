@@ -41,10 +41,12 @@
           "start": "Start date",
           "contracted_kva": "Contracted power",
           "tariff": "Tariff",
+          "pricing": "Energy price",
           "closing_day": "Usual closing day"
         },
         "data_description": {
           "supplier": "Choose one or type its name.",
+          "pricing": "Indexed tariffs follow the OMIE market. The supplier's offer sheet (ficha normalizada) says which kind it is, and the values for the next screen.",
           "closing_day": "Day of the month on which billing periods usually end. For example, 29 if your invoices go from the 30th to the 29th. Use 31 for calendar months."
         }
       },
@@ -57,6 +59,14 @@
           "price_fora_de_vazio": "Energy price, outside off-peak (Fora de Vazio)",
           "price_ponta": "Energy price, peak (Ponta)",
           "price_cheias": "Energy price, mid-peak (Cheias)",
+          "network_price_simples": "Network access price",
+          "network_price_vazio": "Network access price, off-peak (Vazio)",
+          "network_price_fora_de_vazio": "Network access price, outside off-peak (Fora de Vazio)",
+          "network_price_ponta": "Network access price, peak (Ponta)",
+          "network_price_cheias": "Network access price, mid-peak (Cheias)",
+          "index_margin": "Margin added to OMIE",
+          "index_losses": "Losses",
+          "index_other_costs": "Other costs",
           "power_per_day": "Contracted power price",
           "network_power_per_day": "Network access part of the power price",
           "energy_discount": "Energy discount",
@@ -64,6 +74,14 @@
           "discount_until": "Last day of the discounts"
         },
         "data_description": {
+          "network_price_simples": "Suppliers call it TAR or TEPA. ERSE sets it every year.",
+          "network_price_vazio": "Suppliers call it TAR or TEPA. ERSE sets it every year.",
+          "network_price_fora_de_vazio": "Suppliers call it TAR or TEPA. ERSE sets it every year.",
+          "network_price_ponta": "Suppliers call it TAR or TEPA. ERSE sets it every year.",
+          "network_price_cheias": "Suppliers call it TAR or TEPA. ERSE sets it every year.",
+          "index_margin": "Only what is inside the brackets with OMIE, before losses. For example, \"k\" in (OMIE + k) x (1 + losses).",
+          "index_losses": "Leave empty to follow the profile E-REDES publishes for each quarter hour. Fill it in if your supplier uses a fixed percentage.",
+          "index_other_costs": "Everything per kWh that is added after losses, such as management fees, system costs and the social tariff. Not the electricity tax (IEC).",
           "network_power_per_day": "Up to 3.45 kVA this part pays 6% VAT, so it has to be calculated separately. Your invoice shows it as \"termo fixo de acesso às redes\".",
           "discount_until": "Leave empty if the discounts don't end."
         }
@@ -123,6 +141,8 @@
       "prices_same_day": "Other prices already start on this day.",
       "closing_day": "The closing day must be between 1 and 31.",
       "supplier_missing": "Enter the supplier.",
+      "average_needs_single_rate": "Average prices are only supported with a single rate.",
+      "omie_missing": "Add the OMIE integration in Home Assistant first. It provides the market prices.",
       "invoice_dates": "The last day can't be before the first.",
       "invoice_in_future": "The last day can't be in the future.",
       "counters_incomplete": "Fill in all the counters or none.",
@@ -153,10 +173,12 @@
             "start": "Start date",
             "contracted_kva": "Contracted power",
             "tariff": "Tariff",
+            "pricing": "Energy price",
             "closing_day": "Usual closing day"
           },
           "data_description": {
             "supplier": "Choose one or type its name.",
+            "pricing": "Indexed tariffs follow the OMIE market. The supplier's offer sheet (ficha normalizada) says which kind it is, and the values for the next screen.",
             "closing_day": "Day of the month on which billing periods usually end. For example, 29 if your invoices go from the 30th to the 29th. Use 31 for calendar months."
           }
         },
@@ -169,6 +191,14 @@
             "price_fora_de_vazio": "Energy price, outside off-peak (Fora de Vazio)",
             "price_ponta": "Energy price, peak (Ponta)",
             "price_cheias": "Energy price, mid-peak (Cheias)",
+            "network_price_simples": "Network access price",
+            "network_price_vazio": "Network access price, off-peak (Vazio)",
+            "network_price_fora_de_vazio": "Network access price, outside off-peak (Fora de Vazio)",
+            "network_price_ponta": "Network access price, peak (Ponta)",
+            "network_price_cheias": "Network access price, mid-peak (Cheias)",
+            "index_margin": "Margin added to OMIE",
+            "index_losses": "Losses",
+            "index_other_costs": "Other costs",
             "power_per_day": "Contracted power price",
             "network_power_per_day": "Network access part of the power price",
             "energy_discount": "Energy discount",
@@ -176,6 +206,14 @@
             "discount_until": "Last day of the discounts"
           },
           "data_description": {
+            "network_price_simples": "Suppliers call it TAR or TEPA. ERSE sets it every year.",
+            "network_price_vazio": "Suppliers call it TAR or TEPA. ERSE sets it every year.",
+            "network_price_fora_de_vazio": "Suppliers call it TAR or TEPA. ERSE sets it every year.",
+            "network_price_ponta": "Suppliers call it TAR or TEPA. ERSE sets it every year.",
+            "network_price_cheias": "Suppliers call it TAR or TEPA. ERSE sets it every year.",
+            "index_margin": "Only what is inside the brackets with OMIE, before losses. For example, \"k\" in (OMIE + k) x (1 + losses).",
+            "index_losses": "Leave empty to follow the profile E-REDES publishes for each quarter hour. Fill it in if your supplier uses a fixed percentage.",
+            "index_other_costs": "Everything per kWh that is added after losses, such as management fees, system costs and the social tariff. Not the electricity tax (IEC).",
             "network_power_per_day": "Up to 3.45 kVA this part pays 6% VAT, so it has to be calculated separately. Your invoice shows it as \"termo fixo de acesso às redes\".",
             "discount_until": "Leave empty if the discounts don't end."
           }
@@ -200,6 +238,8 @@
         "prices_same_day": "Other prices already start on this day.",
         "closing_day": "The closing day must be between 1 and 31.",
         "supplier_missing": "Enter the supplier.",
+        "average_needs_single_rate": "Average prices are only supported with a single rate.",
+        "omie_missing": "Add the OMIE integration in Home Assistant first. It provides the market prices.",
         "invoice_counters": "These counters are far from what the meter showed around that day. Check that they aren't swapped or missing a digit.",
         "readings_differ": "The counters don't match the ones already saved.",
         "counters_went_down": "The meter counters went down. They must be running totals."
@@ -218,7 +258,11 @@
           "data": {
             "valid_from": "Start date",
             "contracted_kva": "Contracted power",
-            "tariff": "Tariff"
+            "tariff": "Tariff",
+            "pricing": "Energy price"
+          },
+          "data_description": {
+            "pricing": "Indexed tariffs follow the OMIE market. The supplier's offer sheet (ficha normalizada) says which kind it is, and the values for the next screen."
           }
         },
         "prices": {
@@ -230,6 +274,14 @@
             "price_fora_de_vazio": "Energy price, outside off-peak (Fora de Vazio)",
             "price_ponta": "Energy price, peak (Ponta)",
             "price_cheias": "Energy price, mid-peak (Cheias)",
+            "network_price_simples": "Network access price",
+            "network_price_vazio": "Network access price, off-peak (Vazio)",
+            "network_price_fora_de_vazio": "Network access price, outside off-peak (Fora de Vazio)",
+            "network_price_ponta": "Network access price, peak (Ponta)",
+            "network_price_cheias": "Network access price, mid-peak (Cheias)",
+            "index_margin": "Margin added to OMIE",
+            "index_losses": "Losses",
+            "index_other_costs": "Other costs",
             "power_per_day": "Contracted power price",
             "network_power_per_day": "Network access part of the power price",
             "energy_discount": "Energy discount",
@@ -237,6 +289,14 @@
             "discount_until": "Last day of the discounts"
           },
           "data_description": {
+            "network_price_simples": "Suppliers call it TAR or TEPA. ERSE sets it every year.",
+            "network_price_vazio": "Suppliers call it TAR or TEPA. ERSE sets it every year.",
+            "network_price_fora_de_vazio": "Suppliers call it TAR or TEPA. ERSE sets it every year.",
+            "network_price_ponta": "Suppliers call it TAR or TEPA. ERSE sets it every year.",
+            "network_price_cheias": "Suppliers call it TAR or TEPA. ERSE sets it every year.",
+            "index_margin": "Only what is inside the brackets with OMIE, before losses. For example, \"k\" in (OMIE + k) x (1 + losses).",
+            "index_losses": "Leave empty to follow the profile E-REDES publishes for each quarter hour. Fill it in if your supplier uses a fixed percentage.",
+            "index_other_costs": "Everything per kWh that is added after losses, such as management fees, system costs and the social tariff. Not the electricity tax (IEC).",
             "network_power_per_day": "Up to 3.45 kVA this part pays 6% VAT, so it has to be calculated separately. Your invoice shows it as \"termo fixo de acesso às redes\".",
             "discount_until": "Leave empty if the discounts don't end."
           }
@@ -247,7 +307,9 @@
         "prices_on_contract_start": "The contract starts on this day. Edit the contract's prices instead.",
         "prices_same_day": "Other prices already start on this day.",
         "readings_differ": "The counters don't match the ones already saved.",
-        "counters_went_down": "The meter counters went down. They must be running totals."
+        "counters_went_down": "The meter counters went down. They must be running totals.",
+        "average_needs_single_rate": "Average prices are only supported with a single rate.",
+        "omie_missing": "Add the OMIE integration in Home Assistant first. It provides the market prices."
       }
     },
     "invoice": {
@@ -310,6 +372,13 @@
         "simples": "Single rate (simples)",
         "bi_horario": "Two rates (bi-horária)",
         "tri_horario": "Three rates (tri-horária)"
+      }
+    },
+    "pricing": {
+      "options": {
+        "fixed": "Fixed",
+        "indexed_average": "Indexed to the average OMIE price",
+        "indexed_quarter_hour": "Indexed to the OMIE price of each quarter hour"
       }
     },
     "fee_rule": {
@@ -471,6 +540,18 @@
     "no_contract": {
       "title": "{name}: there is no contract",
       "description": "Bills need a contract. Use **Switch supplier** on the integration page to add one."
+    },
+    "omie_missing": {
+      "title": "{name}: the OMIE integration is needed",
+      "description": "Your indexed tariff needs market prices. Add the **OMIE** integration, or check why it is not working, in **Settings > Devices & services**."
+    },
+    "prices_missing": {
+      "title": "{name}: market prices are missing",
+      "description": "There are no OMIE prices for {day} yet, so bills with those days can't be calculated or are less accurate. They are requested again every 15 minutes."
+    },
+    "losses_missing": {
+      "title": "{name}: there are no loss profiles for these dates",
+      "description": "This version has no E-REDES loss profile for {day}. Update the integration, or enter a fixed percentage in the contract or prices on the integration page."
     },
     "meter_went_back": {
       "title": "{name}: the meter went back",

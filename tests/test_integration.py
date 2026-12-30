@@ -64,6 +64,7 @@ CONTRACT = {
     "start": "2025-07-06",
     "contracted_kva": "5.75",
     "tariff": "simples",
+    "pricing": "fixed",
     "closing_day": 29,
 }
 PRICES = {

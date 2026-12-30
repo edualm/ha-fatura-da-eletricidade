@@ -30,6 +30,7 @@ from .const import (
     DOMAIN,
     SUBENTRY_CONTRACT,
 )
+from .market_data import MarketData, omie_ready
 from .readings import (
     Readings,
     async_read_history,
@@ -37,7 +38,7 @@ from .readings import (
     merge_history,
     read_counters,
 )
-from .records import Record, build_account
+from .records import Record, build_account, indexed_since
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -47,6 +48,8 @@ UPDATE_DELAY = 5
 RETRY_DAYS = 7
 ISSUE_NO_CONTRACT = "no_contract"
 ISSUE_METER_WENT_BACK = "meter_went_back"
+ISSUE_OMIE_MISSING = "omie_missing"
+ISSUE_PRICES_MISSING = "prices_missing"
 
 type FaturaConfigEntry = ConfigEntry[FaturaCoordinator]
 
@@ -85,6 +88,12 @@ class FaturaCoordinator(DataUpdateCoordinator[Figures]):
         self._sensors: Mapping[str, str] = entry.data[CONF_SENSORS]
         self._records = entry_records(entry)
         self._readings = Readings(hass, entry.entry_id)
+        self._indexed_since = indexed_since(self._records)
+        self._market = (
+            MarketData(hass, entry.entry_id, self._sensors)
+            if self._indexed_since is not None
+            else None
+        )
         self._latest: tuple[date, Counters] | None = None
         self._went_back = False
         self._pending: CALLBACK_TYPE | None = None
@@ -94,9 +103,28 @@ class FaturaCoordinator(DataUpdateCoordinator[Figures]):
         await self._readings.async_load()
         self._read_meter()
         await self._async_fill_from_history()
+        if self._market is not None:
+            await self._market.async_load()
         self._calculate()
 
         entry = self.config_entry
+        if self._market is not None:
+            # The first time it asks for many days, which shouldn't delay startup.
+            entry.async_create_background_task(
+                self.hass, self._async_update_market(), f"{DOMAIN} market"
+            )
+            for action, second in (
+                (self._quarter_started, 0),
+                (self._async_quarter_recorded, 30),
+            ):
+                entry.async_on_unload(
+                    async_track_time_change(
+                        self.hass, action, minute=[0, 15, 30, 45], second=second
+                    )
+                )
+        else:
+            for issue in (ISSUE_OMIE_MISSING, ISSUE_PRICES_MISSING):
+                self._report(issue, active=False)
         sensors = list(self._sensors.values())
         for unsubscribe in (
             async_track_state_change_event(self.hass, sensors, self._meter_changed),
@@ -172,6 +200,31 @@ class FaturaCoordinator(DataUpdateCoordinator[Figures]):
             data={**self.config_entry.data, CONF_SENSORS: sensors},
         )
 
+    @callback
+    def _quarter_started(self, _now: datetime) -> None:
+        """Show the new quarter hour's price straight away."""
+        self._calculate()
+
+    async def _async_quarter_recorded(self, _now: datetime) -> None:
+        """Use the statistics of the quarter hour that ended."""
+        await self._async_update_market()
+
+    async def _async_update_market(self) -> None:
+        """Get the market's data that is missing."""
+        if self._market is None or self._indexed_since is None:
+            return
+        # A contract that is yet to start only needs prices from that day.
+        await self._market.async_update(self._indexed_since)
+        ready = omie_ready(self.hass)
+        missing = self._market.missing_prices(
+            max(self._indexed_since, dt_util.now().date() - ONE_DAY * RETRY_DAYS)
+        )
+        self._report(ISSUE_OMIE_MISSING, active=not ready)
+        self._report(
+            ISSUE_PRICES_MISSING, active=ready and missing is not None, day=missing
+        )
+        self._calculate()
+
     async def _async_day_ended(self, now: datetime) -> None:
         """Keep the reading of the day that just ended."""
         if (counters := self._read_meter()) is not None:
@@ -223,9 +276,15 @@ class FaturaCoordinator(DataUpdateCoordinator[Figures]):
     def _calculate(self) -> None:
         """Work out the figures and tell the sensors."""
         problem: AccountError | None = None
+        market = None
+        if self._market is not None:
+            self._market.tick()
+            market = self._market.market
         try:
             figures = self._figures(
-                build_account(self.config_entry.data, self._records, self.readings)
+                build_account(
+                    self.config_entry.data, self._records, self.readings, market
+                )
             )
         except AccountError as err:
             problem = err

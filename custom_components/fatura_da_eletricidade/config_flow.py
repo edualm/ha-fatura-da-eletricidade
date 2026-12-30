@@ -45,7 +45,7 @@ from .account import (
     Problem,
     expected_end,
 )
-from .billing import TAX_RULES, Period
+from .billing import TAX_RULES, IndexKind, Period
 from .const import (
     CONF_CAV_MONTHS,
     CONF_CAV_ON_OWN_INVOICE,
@@ -59,11 +59,15 @@ from .const import (
     CONF_END,
     CONF_ENERGY_DISCOUNT,
     CONF_HISTORY_FROM,
+    CONF_INDEX_LOSSES,
+    CONF_INDEX_MARGIN,
+    CONF_INDEX_OTHER_COSTS,
     CONF_LARGE_FAMILY,
     CONF_METER,
     CONF_NETWORK_POWER_PER_DAY,
     CONF_POWER_DISCOUNT,
     CONF_POWER_PER_DAY,
+    CONF_PRICING,
     CONF_SENSORS,
     CONF_START,
     CONF_SUPPLIER,
@@ -75,6 +79,8 @@ from .const import (
     DEFAULT_FEES,
     DOMAIN,
     PERIODS,
+    PRICING_FIXED,
+    PRICINGS,
     SUBENTRY_CONTRACT,
     SUBENTRY_INVOICE,
     SUBENTRY_PRICES,
@@ -83,11 +89,20 @@ from .const import (
     TARIFFS,
     Schedule,
     counter_key,
+    network_price_key,
     price_key,
 )
 from .coordinator import entry_records
+from .market_data import omie_ready
 from .readings import async_read_history, merge_history, read_counters
-from .records import Record, build_account, contract_on, prices_on, to_decimal
+from .records import (
+    Record,
+    build_account,
+    contract_on,
+    is_indexed,
+    prices_on,
+    to_decimal,
+)
 
 TITLE = "Fatura da Eletricidade"
 SECTION_FEES = "fees"
@@ -175,6 +190,9 @@ def _contract_schema(meter: str) -> vol.Schema:
             vol.Required(CONF_START): DateSelector(),
             vol.Required(CONF_CONTRACTED_KVA): _power_choice(),
             vol.Required(CONF_TARIFF): _choice(TARIFFS[meter], "schedule"),
+            vol.Required(CONF_PRICING, default=PRICING_FIXED): _choice(
+                PRICINGS, "pricing"
+            ),
             vol.Required(CONF_CLOSING_DAY): NumberSelector(
                 NumberSelectorConfig(min=1, max=31, step=1, mode=NumberSelectorMode.BOX)
             ),
@@ -189,6 +207,9 @@ def _dates_schema(meter: str) -> vol.Schema:
             vol.Required(CONF_VALID_FROM): DateSelector(),
             vol.Required(CONF_CONTRACTED_KVA): _power_choice(),
             vol.Required(CONF_TARIFF): _choice(TARIFFS[meter], "schedule"),
+            vol.Required(CONF_PRICING, default=PRICING_FIXED): _choice(
+                PRICINGS, "pricing"
+            ),
         }
     )
 
@@ -199,13 +220,19 @@ def _needs_network_price(contracted_kva: str) -> bool:
     return to_decimal(contracted_kva) <= rules.reduced_network_power_max_kva
 
 
-def _prices_schema(tariff: str, contracted_kva: str) -> vol.Schema:
-    """Return the screen for the prices of a tariff."""
+def _prices_schema(data: Mapping[str, Any]) -> vol.Schema:
+    """Return the screen for the prices of what was chosen before."""
     fields: dict[vol.Marker, Any] = {
-        vol.Required(price_key(period)): _number("€/kWh") for period in PERIODS[tariff]
+        vol.Required(key): _number("€/kWh") for key in _energy_keys(data)
     }
+    if is_indexed(data):
+        fields |= {
+            vol.Optional(CONF_INDEX_MARGIN): _number("€/kWh"),
+            vol.Optional(CONF_INDEX_LOSSES): _number("%", 100),
+            vol.Optional(CONF_INDEX_OTHER_COSTS): _number("€/kWh"),
+        }
     fields[vol.Required(CONF_POWER_PER_DAY)] = _number("€/d")
-    if _needs_network_price(contracted_kva):
+    if _needs_network_price(data[CONF_CONTRACTED_KVA]):
         fields[vol.Required(CONF_NETWORK_POWER_PER_DAY)] = _number("€/d")
     return vol.Schema(
         fields
@@ -215,6 +242,31 @@ def _prices_schema(tariff: str, contracted_kva: str) -> vol.Schema:
             vol.Optional(CONF_DISCOUNT_UNTIL): DateSelector(),
         }
     )
+
+
+def _energy_keys(data: Mapping[str, Any]) -> list[str]:
+    """Return the fields with a price for each period of the tariff."""
+    key = network_price_key if is_indexed(data) else price_key
+    return [key(period) for period in PERIODS[data[CONF_TARIFF]]]
+
+
+def _unpriced(data: Input) -> Input:
+    """Fill in the prices with zeros, to check dates before asking for them."""
+    return dict.fromkeys(_energy_keys(data), 0) | {CONF_POWER_PER_DAY: 0} | data
+
+
+def _pricing_errors(hass: HomeAssistant, data: Input) -> dict[str, str]:
+    """Return why prices can't follow the market, if they were meant to."""
+    if not is_indexed(data):
+        return {}
+    if (
+        data[CONF_PRICING] == IndexKind.AVERAGE
+        and data[CONF_TARIFF] != Schedule.SIMPLES
+    ):
+        return {CONF_PRICING: "average_needs_single_rate"}
+    if not omie_ready(hass):
+        return {CONF_PRICING: "omie_missing"}
+    return {}
 
 
 FEES_SCHEMA = vol.Schema(
@@ -317,11 +369,9 @@ class ContractScreens:
             if not user_input[CONF_SUPPLIER]:
                 errors[CONF_SUPPLIER] = "supplier_missing"
             else:
-                # The prices don't matter yet: this checks the dates.
-                unpriced = {price_key(p): 0 for p in PERIODS[user_input[CONF_TARIFF]]}
-                errors = self._contract_errors(
-                    DEFAULT_FEES | unpriced | {CONF_POWER_PER_DAY: 0} | user_input
-                )
+                errors = _pricing_errors(
+                    self.hass, user_input
+                ) or self._contract_errors(DEFAULT_FEES | _unpriced(user_input))
             if not errors:
                 self._contract = user_input
                 return await self.async_step_prices()
@@ -341,10 +391,7 @@ class ContractScreens:
         return self.async_show_form(
             step_id="prices",
             data_schema=self.add_suggested_values_to_schema(
-                _prices_schema(
-                    self._contract[CONF_TARIFF], self._contract[CONF_CONTRACTED_KVA]
-                ),
-                self._suggested,
+                _prices_schema(self._contract), self._suggested
             ),
         )
 
@@ -751,8 +798,9 @@ class PricesFlow(RecordFlow):
                 errors[CONF_VALID_FROM] = "prices_on_contract_start"
             else:
                 data = user_input | {CONF_CONTRACT: contract.record_id}
-                unpriced = {price_key(p): 0 for p in PERIODS[data[CONF_TARIFF]]}
-                errors = self._errors(unpriced | {CONF_POWER_PER_DAY: 0} | data)
+                errors = _pricing_errors(self.hass, data) or self._errors(
+                    _unpriced(data)
+                )
                 if not errors:
                     self._dates = data
                     return await self.async_step_prices()
@@ -761,7 +809,7 @@ class PricesFlow(RecordFlow):
             suggested = {
                 key: value
                 for key, value in self._current(dt_util.now().date()).items()
-                if key in (CONF_CONTRACTED_KVA, CONF_TARIFF)
+                if key in (CONF_CONTRACTED_KVA, CONF_TARIFF, CONF_PRICING)
             }
         return self.async_show_form(
             step_id="dates",
@@ -782,9 +830,7 @@ class PricesFlow(RecordFlow):
         return self.async_show_form(
             step_id="prices",
             data_schema=self.add_suggested_values_to_schema(
-                _prices_schema(
-                    self._dates[CONF_TARIFF], self._dates[CONF_CONTRACTED_KVA]
-                ),
+                _prices_schema(self._dates),
                 self._editing or self._current(day),
             ),
         )

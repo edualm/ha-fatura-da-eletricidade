@@ -4,7 +4,6 @@ A Home Assistant custom integration that works out Portuguese electricity bills,
 including changes of price or supplier partway through a month.
 
 **Status:** early development. It can be installed by hand, but isn't published yet.
-Indexed tariffs aren't supported yet.
 
 ## Installing
 
@@ -44,6 +43,37 @@ VAT. It doesn't include contracted power, DGEG or CAV.
 A sensor is unknown when there isn't enough data, such as before the first full bill.
 If contracts, invoices and readings contradict each other, the sensors become
 unavailable and **Settings → Repairs** explains why.
+
+## Indexed tariffs
+
+Choose how the energy price is indexed on the contract or on **Add prices**. The market
+prices come from Home Assistant's own **OMIE** integration, which has to be added first.
+
+Suppliers write their formulas in different ways, but they all have this shape:
+
+```text
+(OMIE + margin) x (1 + losses) + network access + other costs
+```
+
+| Supplier's offer sheet | Kind | Margin | Losses | Other costs |
+| --- | --- | --- | --- | --- |
+| Coopérnico Base 2.0: `(OMIE + k) x (1 + FP)` | Each quarter hour | `k` | empty | `TSE`, and `CR + CS` with their losses |
+| Goldenergy Index: `Pomie x (1 + Perdas) + QTarifa + CG` | Average | empty | from the invoice, or empty | `QTarifa + CG` + social tariff |
+
+The network access price (TAR or TEPA) has its own field, as it depends on the period.
+These are examples of how to read the sheets: check the values on yours.
+
+- **Average:** the plain average of OMIE's prices over the days billed. Only with a
+  single rate.
+- **Each quarter hour:** every price is weighted by what was used during it, from the
+  recorder's 5-minute statistics. Older days only have hourly statistics, which are
+  split evenly. Days without either are taken as even usage, and the bill is marked as
+  estimated.
+- **Losses:** without a percentage, they follow [E-REDES' profile][losses] for low
+  voltage, which this repository has for 2026 and 2027.
+
+OMIE's quarter-hour prices start on 1 October 2025. Costs that change every month, such
+as system costs, need new prices to be added when they change.
 
 ## Bill calculator
 
@@ -94,6 +124,19 @@ counters every midnight. Days before the setup, and midnights when the meter was
 unavailable, come from Home Assistant's long-term statistics. Values that can't be
 right, such as a momentary zero, are ignored.
 
+## Market data
+
+[`market.py`](custom_components/fatura_da_eletricidade/market.py) prices energy, and
+[`market_data.py`](custom_components/fatura_da_eletricidade/market_data.py) keeps the
+OMIE prices and the usage in each quarter hour. They are saved because the recorder
+deletes the 5-minute statistics after some days.
+
+E-REDES publishes the loss profiles for the next year every December. To add them:
+
+```sh
+uv run scripts/update_losses.py Perfis_Perdas_E-REDES_2027.xlsx
+```
+
 ## Development
 
 ```sh
@@ -105,3 +148,4 @@ uv run ruff format --check
 [lei]: https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/legislacao/diplomas_legislativos/Documents/Lei_38_2024.pdf
 [portaria]: https://info.portaldasfinancas.gov.pt/pt/informacao_fiscal/legislacao/diplomas_legislativos/Documents/Portaria_247_A_2020.pdf
 [erse]: https://www.erse.pt/media/0eydrnj1/ersexplica_iva-fatura_2025.pdf
+[losses]: https://www.e-redes.pt/pt-pt/clientes-e-parceiros/comercializadores/perfis-de-consumo

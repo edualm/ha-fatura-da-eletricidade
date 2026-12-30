@@ -6,6 +6,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
 from .coordinator import FaturaConfigEntry, FaturaCoordinator
+from .market_data import MarketData
 from .readings import Readings
 
 PLATFORMS = [Platform.SENSOR]
@@ -27,8 +28,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: FaturaConfigEntry) -> b
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: FaturaConfigEntry) -> None:
-    """Delete the saved readings."""
+    """Delete everything that was saved."""
     await Readings(hass, entry.entry_id).async_remove()
+    await MarketData(hass, entry.entry_id, {}).async_remove()
 
 
 async def _async_entry_changed(hass: HomeAssistant, entry: FaturaConfigEntry) -> None:

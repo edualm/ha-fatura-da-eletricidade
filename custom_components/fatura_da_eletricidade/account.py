@@ -25,12 +25,20 @@ from .billing import (
     ZERO,
     Bill,
     Fees,
+    IndexKind,
     Period,
     Segment,
     Terms,
     calculate_bill,
     reduced_vat_kwh,
     tax_rules_on,
+)
+from .market import (
+    MARKET_STEP,
+    MIN_COVERAGE,
+    Market,
+    MarketPrice,
+    MissingLossesError,
 )
 
 ONE_DAY = timedelta(days=1)
@@ -64,6 +72,7 @@ class Problem(StrEnum):
     READINGS_DIFFER = "readings_differ"
     COUNTERS_WENT_DOWN = "counters_went_down"
     TARIFF_NEEDS_COUNTERS = "tariff_needs_counters"
+    LOSSES_MISSING = "losses_missing"
 
 
 class AccountError(ValueError):
@@ -223,12 +232,17 @@ class Account:
         readings: Mapping[date, Counters],
         invoices: Sequence[Invoice] = (),
         large_family: bool = False,
+        market: Market | None = None,
     ) -> None:
         """Set up the account.
 
         Readings are the meter's counters at the end of each day. The counters on
         an invoice take precedence, as those are the ones that were billed.
+
+        Bills with an indexed tariff need the market, and are left out while its
+        prices for those days aren't known.
         """
+        self._market = market
         self._contracts = sorted(contracts, key=lambda contract: contract.start)
         self._invoices = sorted(invoices, key=lambda invoice: invoice.start)
         self._large_family = large_family
@@ -322,7 +336,8 @@ class Account:
         Bills that started before the first reading are left out, because their
         usage isn't known, and so are those from before the first tax rules.
         """
-        return [self._bill(*period) for period in self._covered_periods()]
+        bills = (self._bill(*period) for period in self._covered_periods())
+        return [bill for bill in bills if bill is not None]
 
     def bill_on(self, day: date) -> AccountBill | None:
         """Return the bill that includes a day."""
@@ -389,7 +404,9 @@ class Account:
             last = min(through, contract_end or through)
             if first > last:
                 continue
-            segments, guessed = self._segments(contract, first, last)
+            if (split := self._segments(contract, first, last)) is None:
+                return None
+            segments, guessed = split
             months = ZERO if bills else ONE
             fees = Fees(
                 cav_months=(months,),
@@ -405,6 +422,9 @@ class Account:
 
         Usage pays reduced VAT until the current bill reaches its limit. Without
         a current bill there is no way to tell, so the price isn't known.
+
+        With an index it is the price of this quarter hour, or the average since
+        the bill started.
         """
         contract = next(
             (
@@ -419,10 +439,17 @@ class Account:
         terms, rules = contract.terms_on(day), tax_rules_on(day)
         price = terms.energy_per_kwh[_priced_period(counter, terms.energy_per_kwh)]
         vat_rate = rules.vat_standard
-        if terms.contracted_kva <= rules.reduced_energy_max_kva:
-            current = self.bill_on(day)
-            if current is None:
+        by_usage = terms.contracted_kva <= rules.reduced_energy_max_kva
+        averaged = terms.index is not None and terms.index.kind is IndexKind.AVERAGE
+        current = self.bill_on(day) if by_usage or averaged else None
+        if current is None and (by_usage or averaged):
+            return None
+        if terms.index is not None:
+            market = self._current_market_price(terms, current)
+            if market is None:
                 return None
+            price += market
+        if by_usage and current is not None:
             limit = reduced_vat_kwh(
                 (current.end - current.start).days + 1,
                 terms.contracted_kva,
@@ -483,10 +510,12 @@ class Account:
 
     def _bill(
         self, contract: Contract, start: date, end: date, invoice: Invoice | None
-    ) -> AccountBill:
+    ) -> AccountBill | None:
         """Calculate the bill for a billing period, up to the last reading."""
         through = min(end, self._reading_days[-1])
-        segments, estimated = self._segments(contract, start, through)
+        if (split := self._segments(contract, start, through)) is None:
+            return None
+        segments, estimated = split
         fees = _expected_fees(contract, start, end)
         if invoice is not None and invoice.cav_months is not None:
             fees = replace(fees, cav_months=(invoice.cav_months,))
@@ -515,8 +544,11 @@ class Account:
 
     def _segments(
         self, contract: Contract, start: date, through: date
-    ) -> tuple[list[Segment], bool]:
-        """Split days wherever terms change, and tell whether usage was guessed."""
+    ) -> tuple[list[Segment], bool] | None:
+        """Split days wherever terms change, and tell whether anything was guessed.
+
+        Returns nothing if the market's prices aren't known.
+        """
         changes = contract.changes() | {rules.valid_from for rules in TAX_RULES}
         splits = sorted(
             day
@@ -531,8 +563,17 @@ class Account:
         ends = [*(day - ONE_DAY for day in splits), through]
 
         segments = []
+        guessed = False
         for segment_start, segment_end in zip(starts, ends, strict=True):
             terms = contract.terms_on(segment_start)
+            if terms.index is not None:
+                priced = self._indexed(
+                    terms, segment_start, segment_end, start, through
+                )
+                if priced is None:
+                    return None
+                terms, estimate = priced
+                guessed |= estimate
             used = _used(
                 self.counters_on(segment_start - ONE_DAY),
                 self.counters_on(segment_end),
@@ -545,8 +586,104 @@ class Account:
                     terms=terms,
                 )
             )
-        estimated = any(day not in self._readings for day in (start - ONE_DAY, *ends))
-        return segments, estimated
+        guessed |= any(day not in self._readings for day in (start - ONE_DAY, *ends))
+        return segments, guessed
+
+    def _indexed(
+        self, terms: Terms, start: date, end: date, bill_start: date, bill_end: date
+    ) -> tuple[Terms, bool] | None:
+        """Add the market's part to the energy prices of some days."""
+        if self._market is None or terms.index is None:
+            return None
+        try:
+            if terms.index.kind is IndexKind.AVERAGE:
+                average = self._market.average(bill_start, bill_end, terms.index)
+                prices = (
+                    None
+                    if average is None
+                    else dict.fromkeys(terms.energy_per_kwh, average)
+                )
+            else:
+                prices = self._weighted_prices(terms, start, end)
+        except MissingLossesError as err:
+            raise AccountError(Problem.LOSSES_MISSING, str(err), err.day) from err
+        if prices is None:
+            return None
+        priced = replace(
+            terms,
+            index=None,
+            energy_per_kwh={
+                period: fixed + prices[period].price
+                for period, fixed in terms.energy_per_kwh.items()
+            },
+        )
+        return priced, any(price.estimated for price in prices.values())
+
+    def _weighted_prices(
+        self, terms: Terms, start: date, end: date
+    ) -> dict[Period, MarketPrice] | None:
+        """Return each period's average market price, weighted by usage.
+
+        Days that haven't come yet cost the same as the known ones, or as the
+        latest ones when none is known.
+        """
+        if (market := self._market) is None or (index := terms.index) is None:
+            return None
+        past = _days(start, min(end, market.today))
+        days = past or _days(market.today - timedelta(PROJECTION_DAYS), market.today)
+        cost: dict[Period, Decimal] = dict.fromkeys(terms.energy_per_kwh, ZERO)
+        kwh = dict(cost)
+        plain: dict[Period, list[Decimal]] = {period: [] for period in cost}
+        estimated = dict.fromkeys(cost, False)
+        known = 0
+        for day in days:
+            used = self._used_on(day) if past else {}
+            found = False
+            for counter in self._readings[self._reading_days[0]]:
+                price = market.day(day, counter, index)
+                if price is None:
+                    continue
+                found = True
+                period = _priced_period(counter, terms.energy_per_kwh)
+                amount = used.get(counter, ZERO)
+                cost[period] += amount * price.price
+                kwh[period] += amount
+                plain[period].append(price.price)
+                estimated[period] |= price.estimated and amount > 0
+            known += found
+        if known < len(days) * MIN_COVERAGE or not all(plain.values()):
+            return None
+        return {
+            period: MarketPrice(
+                price=(
+                    cost[period] / kwh[period]
+                    if kwh[period]
+                    else sum(plain[period], ZERO) / len(plain[period])
+                ).quantize(MARKET_STEP),
+                estimated=estimated[period] or known < len(days),
+            )
+            for period in cost
+        }
+
+    def _used_on(self, day: date) -> Counters:
+        """Return the usage of a day."""
+        return _used(self.counters_on(day - ONE_DAY), self.counters_on(day))
+
+    def _current_market_price(
+        self, terms: Terms, current: AccountBill | None
+    ) -> Decimal | None:
+        """Return the market's part of the price of the energy used now."""
+        if self._market is None or terms.index is None:
+            return None
+        try:
+            if terms.index.kind is IndexKind.QUARTER_HOUR:
+                return self._market.current(terms.index)
+            if current is None:
+                return None
+            average = self._market.average(current.start, current.through, terms.index)
+        except MissingLossesError as err:
+            raise AccountError(Problem.LOSSES_MISSING, str(err), err.day) from err
+        return average.price if average else None
 
     def counters_on(self, day: date) -> Counters:
         """Return the counters at the end of a day, spreading usage if needed."""
@@ -561,6 +698,11 @@ class Account:
             + ((newer[period] - older[period]) * elapsed / gap).quantize(KWH_STEP)
             for period in older
         }
+
+
+def _days(first: date, last: date) -> list[date]:
+    """Return the days from one to another, both included."""
+    return [first + ONE_DAY * n for n in range((last - first).days + 1)]
 
 
 def _went_down(older: Counters, newer: Counters, tolerance: Decimal) -> bool:
