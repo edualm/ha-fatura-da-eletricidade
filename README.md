@@ -33,15 +33,18 @@ You need:
 
 ## Install
 
-### With HACS
+### From the Marketplace
 
-[![Open this repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=edualm&repository=ha-fatura-da-eletricidade&category=integration)
+The Marketplace is what used to be HACS, and is now part of Home Assistant.
 
-1. Click the button above. Or, in HACS, open the **⋮** menu, choose **Custom
-   repositories**, paste `https://github.com/edualm/ha-fatura-da-eletricidade` and
-   choose the type **Integration**.
-2. Open **Fatura da Eletricidade** in HACS and click **Download**.
-3. Restart Home Assistant.
+[![Open this repository in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=edualm&repository=ha-fatura-da-eletricidade&category=integration)
+
+1. Click the button above. Or go to **Settings → Marketplace**, select **Add from link**,
+   paste `https://github.com/edualm/ha-fatura-da-eletricidade` and select **Add**.
+2. If it asks you to connect GitHub, follow the steps. It needs this for repositories
+   added from a link, and only reads public information.
+3. Open **Fatura da Eletricidade** and select **Install**.
+4. Restart Home Assistant.
 
 ### By hand
 
